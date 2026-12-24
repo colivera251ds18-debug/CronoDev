@@ -1,0 +1,136 @@
+<?php
+declare(strict_types=1);
+
+const ROLES = ['junta_carrera' => 'Junta de carrera', 'junta_semestre' => 'Junta de semestre'];
+const MAX_INTENTOS = 5;
+const MINUTOS_BLOQUEO = 5;
+const CLAVE_MINIMA = 8;
+
+function buscarUsuario(int $id): ?array
+{
+    return consulta('SELECT * FROM usuarios WHERE id = ?', [$id])->fetch() ?: null;
+}
+
+/** Devuelve el usuario si la clave es correcta. Tras 5 fallos seguidos, la cuenta espera 5 minutos. */
+function autenticar(string $usuario, string $clave): ?array
+{
+    $u = consulta('SELECT *, (bloqueado_hasta IS NOT NULL AND bloqueado_hasta > NOW()) AS bloqueado FROM usuarios WHERE usuario = ?', [$usuario])->fetch();
+    // Se verifica siempre una clave para no revelar por el tiempo de respuesta si la cuenta existe.
+    $valida = password_verify($clave, $u ? $u['clave_hash'] : '$2y$10$uE1.wod6aaJxahdPAGfB6OSyBSVF1wVZ8AYHAjQoHxNoJX4oKVniy');
+    if (!$u || $u['bloqueado'] || !$u['activo']) {
+        return null;
+    }
+    if (!$valida) {
+        consulta(
+            'UPDATE usuarios SET bloqueado_hasta = IF(intentos_fallidos + 1 >= ?, NOW() + INTERVAL ? MINUTE, NULL),
+             intentos_fallidos = IF(intentos_fallidos + 1 >= ?, 0, intentos_fallidos + 1) WHERE id = ?',
+            [MAX_INTENTOS, MINUTOS_BLOQUEO, MAX_INTENTOS, $u['id']]
+        );
+        return null;
+    }
+    consulta('UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?', [$u['id']]);
+    return $u;
+}
+
+function claveTemporal(): string
+{
+    $letras = 'abcdefghjkmnpqrstuvwxyz23456789';
+    $r = '';
+    for ($i = 0; $i < 12; $i++) {
+        $r .= $letras[random_int(0, strlen($letras) - 1)];
+    }
+    return $r;
+}
+
+/** Crea la cuenta y devuelve su clave temporal, que se muestra una sola vez. */
+function crearUsuario(array $datos, ?int $porId, int $anio): string
+{
+    $usuario = mb_strtolower(texto($datos, 'usuario'));
+    $nombre = texto($datos, 'nombre');
+    $cargo = texto($datos, 'cargo');
+    $rol = texto($datos, 'rol');
+    $cohorte = (int) texto($datos, 'cohorte');
+    $error = [];
+    if (!preg_match('/^[a-z0-9._-]{3,40}$/', $usuario)) {
+        $error['usuario'] = 'Usa de 3 a 40 letras sin tilde, números, puntos o guiones.';
+    } elseif (consulta('SELECT 1 FROM usuarios WHERE usuario = ?', [$usuario])->fetch()) {
+        $error['usuario'] = 'Ese usuario ya existe.';
+    }
+    if ($nombre === '' || mb_strlen($nombre) > 120) {
+        $error['nombre'] = 'Escribe el nombre, hasta 120 caracteres.';
+    }
+    if (mb_strlen($cargo) > 60) {
+        $error['cargo'] = 'Usa 60 caracteres como máximo.';
+    }
+    if (!isset(ROLES[$rol])) {
+        $error['rol'] = 'Elige el tipo de cuenta.';
+    }
+    if ($rol === 'junta_semestre' && !in_array($cohorte, cohortes($anio), true)) {
+        $error['cohorte'] = 'Elige el grado.';
+    }
+    if ($error) {
+        throw new ErrorValidacion($error);
+    }
+    $clave = claveTemporal();
+    transaccion(function () use ($usuario, $nombre, $cargo, $rol, $cohorte, $clave, $porId) {
+        $c = $rol === 'junta_semestre' ? $cohorte : null;
+        consulta(
+            'INSERT INTO usuarios (usuario, clave_hash, nombre, cargo, rol, cohorte) VALUES (?,?,?,?,?,?)',
+            [$usuario, password_hash($clave, PASSWORD_DEFAULT), $nombre, $cargo, $rol, $c]
+        );
+        registrar($porId, 'crear', 'usuarios', (int) db()->lastInsertId(), null, compact('usuario', 'nombre', 'cargo', 'rol') + ['cohorte' => $c]);
+    });
+    return $clave;
+}
+
+function cambiarActivo(int $id, bool $activo, int $porId): void
+{
+    if ($id === $porId) {
+        throw new ErrorValidacion([], 'No puedes desactivar tu propia cuenta.');
+    }
+    if (!buscarUsuario($id)) {
+        throw new ErrorValidacion([], 'La cuenta no existe.');
+    }
+    transaccion(function () use ($id, $activo, $porId) {
+        consulta('UPDATE usuarios SET activo = ? WHERE id = ?', [(int) $activo, $id]);
+        registrar($porId, $activo ? 'activar' : 'desactivar', 'usuarios', $id, null, null);
+    });
+}
+
+function restablecerClave(int $id, int $porId): string
+{
+    if (!buscarUsuario($id)) {
+        throw new ErrorValidacion([], 'La cuenta no existe.');
+    }
+    $clave = claveTemporal();
+    transaccion(function () use ($id, $porId, $clave) {
+        consulta(
+            'UPDATE usuarios SET clave_hash = ?, debe_cambiar_clave = 1, intentos_fallidos = 0, bloqueado_hasta = NULL WHERE id = ?',
+            [password_hash($clave, PASSWORD_DEFAULT), $id]
+        );
+        registrar($porId, 'restablecer clave', 'usuarios', $id, null, null);
+    });
+    return $clave;
+}
+
+function cambiarClave(array $usuario, string $actual, string $nueva, string $repetida): void
+{
+    $error = [];
+    if (!password_verify($actual, $usuario['clave_hash'])) {
+        $error['actual'] = 'La clave actual no es correcta.';
+    }
+    if (mb_strlen($nueva) < CLAVE_MINIMA || strlen($nueva) > 72) {
+        $error['nueva'] = 'Usa entre ' . CLAVE_MINIMA . ' y 72 caracteres.';
+    } elseif ($nueva === $actual) {
+        $error['nueva'] = 'Elige una clave distinta de la actual.';
+    } elseif ($nueva !== $repetida) {
+        $error['repetida'] = 'Las claves no coinciden.';
+    }
+    if ($error) {
+        throw new ErrorValidacion($error);
+    }
+    transaccion(function () use ($usuario, $nueva) {
+        consulta('UPDATE usuarios SET clave_hash = ?, debe_cambiar_clave = 0 WHERE id = ?', [password_hash($nueva, PASSWORD_DEFAULT), $usuario['id']]);
+        registrar((int) $usuario['id'], 'cambiar clave', 'usuarios', (int) $usuario['id'], null, null);
+    });
+}

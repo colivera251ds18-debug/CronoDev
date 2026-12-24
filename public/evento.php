@@ -1,0 +1,30 @@
+<?php
+require __DIR__ . '/../src/web.php';
+
+$ev = buscarEvento((int) texto($_GET, 'id'));
+if (!$ev || $ev['estado'] === 'Borrador') {
+    mostrarError(404, 'Ese evento no existe o todavía no se publica.');
+}
+cabecera($ev['titulo'], 'index.php');
+?>
+<p><a href="index.php">Volver al calendario</a></p>
+<article class="caja">
+  <p><?= etiqueta($ev['etiqueta']) ?> <?php if ($ev['estado'] === 'Cancelado'): ?><span class="estado cancelado">Cancelado</span><?php endif ?></p>
+  <h1><?= e($ev['titulo']) ?></h1>
+  <dl>
+    <dt>Fecha</dt><dd><?= e(rangoFechas($ev['fecha_inicio'], $ev['fecha_fin'])) ?></dd>
+    <?php if ($ev['etiqueta'] === 'FER'): ?>
+    <dt>Asistencia</dt><dd>Feriado, sin actividades ni lista</dd>
+    <?php else: ?>
+    <dt>Hora</dt><dd><?= e("{$ev['hora_inicio']} a {$ev['hora_fin']}") ?></dd>
+    <dt>Lugar o ruta</dt><dd><?= e($ev['lugar']) ?></dd>
+    <dt>Participan</dt><dd><?= e(implode(', ', array_map(fn($c) => nombreGradoEnFecha($c, $ev['fecha_inicio']), $ev['cohortes']))) ?></dd>
+    <dt>Asistencia</dt><dd><?= e(ASISTENCIAS[$ev['asistencia']]) ?></dd>
+    <?php endif ?>
+    <?php if ($ev['indicaciones'] !== ''): ?><dt>Indicaciones</dt><dd><?= nl2br(e($ev['indicaciones'])) ?></dd><?php endif ?>
+  </dl>
+  <?php foreach (avisosDeEvento((int) $ev['id']) as $a): ?>
+  <p class="aviso"><strong>Aviso</strong> <?= e($a['mensaje']) ?> Motivo: <?= e($a['motivo']) ?></p>
+  <?php endforeach ?>
+</article>
+<?php pie();

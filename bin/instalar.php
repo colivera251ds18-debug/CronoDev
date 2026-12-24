@@ -1,0 +1,43 @@
+<?php
+// Crea la base de datos, las tablas y la primera cuenta de la junta de carrera.
+// Uso: php bin/instalar.php [usuario]
+// Se puede repetir: no borra datos ni crea otra cuenta si ya hay una.
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+foreach (['base', 'fechas', 'semestres', 'usuarios'] as $f) {
+    require __DIR__ . "/../src/$f.php";
+}
+
+try {
+    $nombre = config()['db_nombre'];
+    if (!preg_match('/^\w+$/', $nombre)) {
+        throw new RuntimeException('El nombre de la base solo puede tener letras, números y guion bajo.');
+    }
+    conectar(false)->exec("CREATE DATABASE IF NOT EXISTS `$nombre` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $sql = preg_replace('/^--.*$/m', '', file_get_contents(__DIR__ . '/../database/esquema.sql'));
+    foreach (array_filter(array_map('trim', explode(';', $sql))) as $orden) {
+        db()->exec($orden);
+    }
+    echo "Base de datos «{$nombre}» lista.\n";
+
+    if (consulta('SELECT 1 FROM usuarios LIMIT 1')->fetch()) {
+        echo "Ya hay cuentas registradas; no se creó ninguna.\n";
+        exit(0);
+    }
+    $usuario = $argv[1] ?? 'junta.carrera';
+    $clave = crearUsuario(
+        ['usuario' => $usuario, 'nombre' => 'Junta de carrera', 'rol' => 'junta_carrera'],
+        null,
+        (int) semestreVigente()['anio']
+    );
+    echo "Primera cuenta creada.\n  Usuario: $usuario\n  Clave temporal: $clave\nEl portal pedirá cambiarla al ingresar.\n";
+} catch (ErrorValidacion $e) {
+    fwrite(STDERR, implode("\n", $e->campos ?: [$e->getMessage()]) . "\n");
+    exit(1);
+} catch (Throwable $e) {
+    fwrite(STDERR, 'No se pudo instalar: ' . $e->getMessage() . "\nRevisa que MySQL esté encendido y los datos de config/local.php.\n");
+    exit(1);
+}

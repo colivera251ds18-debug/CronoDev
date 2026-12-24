@@ -1,0 +1,168 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/base.php';
+require_once __DIR__ . '/fechas.php';
+require_once __DIR__ . '/semestres.php';
+require_once __DIR__ . '/eventos.php';
+require_once __DIR__ . '/usuarios.php';
+
+set_exception_handler(function (Throwable $e): void {
+    error_log((string) $e);
+    if (!headers_sent()) {
+        http_response_code(500);
+    }
+    echo '<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Error</title><p>No se pudo completar la operación. '
+        . 'Si acabas de instalar el portal, revisa que MySQL esté encendido y que hayas ejecutado <code>php bin/instalar.php</code>.</p></html>';
+});
+
+session_name('cronodev');
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+ini_set('session.use_strict_mode', '1');
+session_start();
+header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
+header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+
+function e(mixed $v): string
+{
+    return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function ir(string $url): never
+{
+    header('Location: ' . $url, true, 303);
+    exit;
+}
+
+/** Cierra las demás sesiones cuando cambia la clave. */
+function huellaClave(array $u): string
+{
+    return hash('sha256', $u['clave_hash']);
+}
+
+function iniciarSesion(array $u): void
+{
+    session_regenerate_id(true);
+    $_SESSION = ['usuario_id' => (int) $u['id'], 'huella' => huellaClave($u)];
+}
+
+function usuarioActual(): ?array
+{
+    static $u = false;
+    if ($u === false) {
+        $u = isset($_SESSION['usuario_id']) ? buscarUsuario($_SESSION['usuario_id']) : null;
+        if ($u && (!$u['activo'] || !hash_equals(huellaClave($u), $_SESSION['huella']))) {
+            $u = null;
+            $_SESSION = [];
+        }
+    }
+    return $u;
+}
+
+function exigirSesion(?string $rol = null): array
+{
+    $u = usuarioActual();
+    if (!$u) {
+        ir('login.php');
+    }
+    if ($u['debe_cambiar_clave'] && basename($_SERVER['SCRIPT_NAME']) !== 'clave.php') {
+        ir('clave.php');
+    }
+    if ($rol !== null && $u['rol'] !== $rol) {
+        mostrarError(403, 'Tu cuenta no tiene permiso para esta página.');
+    }
+    return $u;
+}
+
+function csrf(): string
+{
+    $_SESSION['csrf'] ??= bin2hex(random_bytes(32));
+    return '<input type="hidden" name="csrf" value="' . e($_SESSION['csrf']) . '">';
+}
+
+function verificarCsrf(): void
+{
+    if (!hash_equals($_SESSION['csrf'] ?? '', texto($_POST, 'csrf')) || empty($_SESSION['csrf'])) {
+        mostrarError(403, 'La página venció. Vuelve atrás, recárgala e inténtalo otra vez.');
+    }
+}
+
+function mensaje(string $texto): void
+{
+    $_SESSION['mensaje'] = $texto;
+}
+
+function mostrarError(int $codigo, string $texto): never
+{
+    http_response_code($codigo);
+    cabecera('Aviso');
+    echo '<h1>Aviso</h1><p>' . e($texto) . '</p><p><a href="index.php">Ir al calendario</a></p>';
+    pie();
+    exit;
+}
+
+/** Mensaje de error de un campo, si lo hay. */
+function errorCampo(array $errores, string $campo): string
+{
+    return isset($errores[$campo]) ? '<span class="error" id="error-' . e($campo) . '">' . e($errores[$campo]) . '</span>' : '';
+}
+
+function invalido(array $errores, string $campo): string
+{
+    return isset($errores[$campo]) ? ' aria-invalid="true" aria-describedby="error-' . e($campo) . '"' : '';
+}
+
+function etiqueta(string $tipo): string
+{
+    return '<span class="etiqueta ' . strtolower($tipo) . '">[' . e($tipo) . ']</span>';
+}
+
+function cabecera(string $titulo, string $actual = ''): void
+{
+    $u = usuarioActual();
+    $menu = ['index.php' => 'Calendario'];
+    if ($u && $u['rol'] === 'junta_carrera') {
+        $menu += ['eventos.php' => 'Eventos', 'cuentas.php' => 'Cuentas'];
+    }
+    ?><!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= e($titulo) ?> | CronoDev 2027</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700&amp;family=Lato:wght@400;700&amp;family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header>
+  <div class="franja"><div class="ancho">ISTTA · PORTAL DE CARRERA<span class="solo-ancho"> · DESARROLLO DE SISTEMAS DE INFORMACIÓN</span></div></div>
+  <div class="ancho barra">
+    <a class="marca" href="index.php">CRONODEV 2027</a>
+    <nav aria-label="Navegación principal">
+      <?php foreach ($menu as $url => $nombre): ?>
+      <a href="<?= e($url) ?>"<?= $url === $actual ? ' aria-current="page"' : '' ?>><?= e($nombre) ?></a>
+      <?php endforeach ?>
+    </nav>
+    <div class="sesion">
+      <?php if ($u): ?>
+      <a href="clave.php" title="Cambiar mi clave"><?= e($u['nombre']) ?></a>
+      <form method="post" action="salir.php"><?= csrf() ?><button class="chico">Salir</button></form>
+      <?php else: ?>
+      <a href="login.php">Ingresar</a>
+      <?php endif ?>
+    </div>
+  </div>
+</header>
+<main class="ancho">
+<?php
+    if (isset($_SESSION['mensaje'])) {
+        echo '<p class="mensaje" role="status">' . e($_SESSION['mensaje']) . '</p>';
+        unset($_SESSION['mensaje']);
+    }
+}
+
+function pie(): void
+{
+    echo "</main>\n</body>\n</html>\n";
+}
