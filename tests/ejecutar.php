@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 putenv('CRONODEV_DB_NOMBRE=cronodev_pruebas');
-foreach (['base', 'fechas', 'semestres', 'eventos', 'usuarios'] as $f) {
+foreach (['base', 'fechas', 'semestres', 'eventos', 'usuarios', 'nomina', 'listas'] as $f) {
     require __DIR__ . "/../src/$f.php";
 }
 conectar(false)->exec('DROP DATABASE IF EXISTS cronodev_pruebas');
@@ -44,9 +44,9 @@ comprobar('en agosto rige el semestre II', semestreVigente('2027-08-01')['numero
 
 // Eventos
 $base = ['titulo' => 'Pasacalle', 'etiqueta' => 'PASACALLE', 'fecha_inicio' => '2027-03-18', 'fecha_fin' => '2027-03-19', 'hora_inicio' => '08:30',
-    'hora_fin' => '11:30', 'lugar' => 'Puerta principal', 'indicaciones' => '', 'asistencia' => 'Obligatoria', 'cohortes' => ['2027', '2026']];
+    'hora_fin' => '11:30', 'lugar' => 'Puerta principal', 'punto_encuentro' => 'Patio central', 'indicaciones' => '', 'asistencia' => 'Obligatoria', 'cohortes' => ['2027', '2026']];
 $guardar = fn(?int $id, array $cambio, bool $pub = true) => guardarEvento($id, array_merge($base, $cambio), $pub, $uid, 2027);
-comprobar('publicar exige los datos completos', errores(fn() => $guardar(null, ['titulo' => '', 'hora_inicio' => '', 'lugar' => '', 'cohortes' => []])) === 'titulo,hora_inicio,lugar,cohortes');
+comprobar('publicar exige los datos completos', errores(fn() => $guardar(null, ['titulo' => '', 'hora_inicio' => '', 'lugar' => '', 'punto_encuentro' => '', 'cohortes' => []])) === 'titulo,hora_inicio,lugar,punto_encuentro,cohortes');
 comprobar('un borrador puede estar incompleto', errores(fn() => $guardar(null, ['hora_inicio' => '', 'hora_fin' => '', 'lugar' => '', 'cohortes' => []], false)) === null);
 comprobar('fecha inexistente', errores(fn() => $guardar(null, ['fecha_inicio' => '2027-02-30'])) === 'fecha_inicio');
 comprobar('fecha de otro año', errores(fn() => $guardar(null, ['fecha_inicio' => '2026-03-18'])) === 'fecha_inicio');
@@ -65,11 +65,14 @@ comprobar('y sin motivo no cambia nada', buscarEvento($id)['fecha_inicio'] === '
 $guardar($id, ['fecha_inicio' => '2027-03-22', 'fecha_fin' => '', 'motivo' => 'Lluvia'], false);
 $av = avisosDeEvento($id);
 comprobar('con motivo publica el aviso', count($av) === 1 && str_contains($av[0]['mensaje'], 'lun 22 de marzo') && $av[0]['vigente_hasta'] === '2027-03-22');
+$guardar($id, ['fecha_inicio' => '2027-03-22', 'fecha_fin' => '', 'punto_encuentro' => 'Biblioteca', 'motivo' => 'Obras']);
+comprobar('cambiar el punto de encuentro también avisa', str_contains(avisosDeEvento($id)[0]['mensaje'], 'nuevo punto de encuentro, Biblioteca'));
+comprobar('asistencia solo admite las tres opciones', errores(fn() => $guardar(null, ['asistencia' => 'Opcional'])) === 'asistencia');
 comprobar('un publicado no vuelve a borrador', buscarEvento($id)['estado'] === 'Publicado');
 
 $fer = $guardar(null, ['etiqueta' => 'FER', 'cohortes' => [], 'lugar' => '', 'hora_inicio' => '', 'hora_fin' => '', 'asistencia' => 'Obligatoria']);
 $e = buscarEvento($fer);
-comprobar('un feriado vale para todos y no lleva lista', $e['cohortes'] === [2027, 2026, 2025] && $e['asistencia'] === 'Sin lista');
+comprobar('un feriado vale para todos y no lleva lista', $e['cohortes'] === [2027, 2026, 2025] && $e['asistencia'] === 'Sin observación' && $e['punto_encuentro'] === '');
 
 $b = $guardar(null, [], false);
 comprobar('el público no recibe borradores', !in_array($b, array_column(buscarEventos('2027-01-01', '2027-12-31', false), 'id')));
@@ -110,6 +113,85 @@ cambiarActivo((int) $d['id'], false, $uid);
 comprobar('una cuenta desactivada no ingresa', autenticar('delegado.1', 'una-clave-larga') === null);
 comprobar('nadie se desactiva a sí mismo', errores(fn() => cambiarActivo($uid, false, $uid)) === '');
 comprobar('el historial no guarda claves', !consulta("SELECT 1 FROM historial WHERE CONCAT(IFNULL(valor_nuevo,''), IFNULL(valor_anterior,'')) LIKE '%clave%'")->fetch());
+
+// Nómina
+$sem = semestreVigente('2027-03-01');
+$todos = cohortes(2027);
+$al = ['codigo' => ' a-01 ', 'apellidos' => 'Quispe  Ñahui', 'nombres' => "D'Angelo José", 'estado' => ''];
+$agregar = fn(array $c, int $grado = 2027, ?int $id = null, array $g = [2027]) => guardarAlumno($id, array_merge($al, $c), $grado, $sem, $uid, $g);
+$a1 = $agregar([]);
+$x = buscarAlumno($a1, (int) $sem['id']);
+comprobar('se limpian los datos y queda activo en su ciclo', [$x['codigo'], $x['apellidos'], $x['estado'], (int) $x['ciclo']] === ['A-01', 'Quispe Ñahui', 'Activo', 1]);
+comprobar('el código no se repite, ni en otro grado', errores(fn() => $agregar(['codigo' => 'A-01'], 2026, null, $todos)) === 'codigo');
+comprobar('datos incompletos', errores(fn() => $agregar(['codigo' => '', 'apellidos' => '', 'nombres' => '=1+1', 'estado' => 'Otro'])) === 'codigo,apellidos,nombres,estado');
+comprobar('una junta de semestre no toca otro grado', errores(fn() => $agregar(['codigo' => 'B-01'], 2026)) === '');
+$otro = $agregar(['codigo' => 'B-01'], 2026, null, $todos);
+comprobar('ni edita a un alumno de otro grado', errores(fn() => $agregar(['codigo' => 'B-02'], 2027, $otro)) === '');
+comprobar('ni lo elimina', errores(fn() => eliminarAlumno($otro, 2027, $sem, $uid, [2027])) === '');
+
+$filas = leerCsv(mb_convert_encoding("Código;Nombres;Apellidos\r\nA-02;Ana;Ñaupari\r\n\r\nA-02;Eva;Díaz\r\nA-01;Leo;Paz\r\nA-03;;Paz\r\n", 'Windows-1252', 'UTF-8'));
+$rev = revisarImportacion($filas);
+comprobar('lee un CSV de Excel con sus columnas y tildes', count($rev['validos']) === 1 && $rev['validos'][0]['apellidos'] === 'Ñaupari');
+comprobar('explica cada fila rechazada', array_column($rev['rechazados'], 'fila') === [4, 5, 6] && str_contains($rev['rechazados'][0]['motivo'], 'se repite') && str_contains($rev['rechazados'][1]['motivo'], 'registrado'));
+comprobar('importa solo las válidas', importarAlumnos($filas, 2027, $sem, $uid, [2027]) === 1 && importarAlumnos($filas, 2027, $sem, $uid, [2027]) === 0);
+comprobar('acepta comas y archivo sin cabecera', leerCsv("X-1,Paz,Ana\n")[0]['nombres'] === 'Ana');
+comprobar('rechaza un CSV sin las columnas', errores(fn() => leerCsv("codigo,nombre\n1,Ana\n")) === 'archivo');
+comprobar('rechaza un CSV vacío', errores(fn() => leerCsv("\n")) === 'archivo');
+comprobar('códigos numéricos repetidos', count(revisarImportacion(leerCsv("20270001,Paz,Ana\n20270001,Paz,Eva\n"))['validos']) === 1);
+comprobar('lo exportado se puede volver a leer', leerCsv(csvNomina(alumnosDeGrado(2027, (int) $sem['id'])))[0]['codigo'] === 'A-02');
+$a3 = $agregar(['codigo' => 'A-03']);
+$ret = $agregar(['codigo' => 'A-04', 'estado' => 'Retirado']);
+
+// Pase de lista
+$evl = $guardar(null, ['titulo' => 'Con lista']);
+$abrir = fn(int $grado = 2027, string $dia = '2027-03-18', array $g = [2027], string $hoy = '2027-03-18') => abrirLista($evl, $grado, $dia, $uid, $g, $hoy);
+comprobar('no se abre antes del día', errores(fn() => $abrir(2027, '2027-03-19')) === '');
+comprobar('no se abre fuera del evento', errores(fn() => $abrir(2027, '2027-03-17')) === '');
+comprobar('no se abre para un grado que no participa', errores(fn() => $abrir(2025, '2027-03-18', $todos)) === '');
+comprobar('no se abre la lista de otro grado', errores(fn() => $abrir(2026)) === '');
+$sin = $guardar(null, ['asistencia' => 'Sin observación']);
+comprobar('sin observación no lleva lista', errores(fn() => abrirLista($sin, 2027, '2027-03-18', $uid, [2027], '2027-03-18')) === '');
+$li = $abrir();
+comprobar('abrir dos veces da la misma lista', $abrir() === $li);
+$est = fn() => array_column(alumnosDeLista($li), 'estado', 'codigo');
+comprobar('solo entran los activos, pendientes', $est() == ['A-01' => null, 'A-02' => null, 'A-03' => null]);
+$a2 = (int) consulta("SELECT id FROM alumnos WHERE codigo = 'A-02'")->fetchColumn();
+$marcar = fn(array $m, array $h = [], array $g = [2027]) => marcarAsistencias($li, $m, $h, $uid, $g);
+$guardar($evl, ['titulo' => 'Con lista', 'hora_fin' => '12:00', 'motivo' => 'x']);
+comprobar('cambiar la hora conserva la lista abierta', buscarLista($li) !== null);
+$marcar([$a1 => 'Asistió', $otro => 'Asistió']);
+comprobar('marca y pasa por alto a quien no está en la lista', $est()['A-01'] === 'Asistió' && count($est()) === 3);
+comprobar('una marca inventada no se guarda', errores(fn() => $marcar([$a1 => 'Justificado'])) === '' && $est()['A-01'] === 'Asistió');
+comprobar('no marca la lista de otro grado', errores(fn() => $marcar([$a1 => 'Falta'], [], [2026])) === '');
+$marcar([$a1 => 'Falta'], [$a1 => 600]);
+comprobar('una marca vieja sin conexión no pisa a la reciente', $est()['A-01'] === 'Asistió');
+$marcar([$a1 => 'Falta']);
+$marcar([$a1 => 'Asistió']);
+comprobar('se corrige y queda en el historial', $est()['A-01'] === 'Asistió' && count(consulta("SELECT 1 FROM historial WHERE accion = 'corregir'")->fetchAll()) === 2);
+comprobar('con marcas no cambia la fecha del evento', errores(fn() => $guardar($evl, ['titulo' => 'Con lista', 'hora_fin' => '12:00', 'fecha_fin' => '', 'motivo' => 'x'])) === '');
+comprobar('un alumno con asistencias no se elimina', errores(fn() => eliminarAlumno($a1, 2027, $sem, $uid, [2027])) === '');
+eliminarAlumno($a3, 2027, $sem, $uid, [2027]);
+comprobar('uno sin asistencias sí, y sale de la lista', array_keys($est()) === ['A-02', 'A-01']);
+$agregar(['codigo' => 'A-05']);
+comprobar('si la lista cambió, el cierre se vuelve a confirmar', errores(fn() => cerrarLista($li, 1, $uid, [2027])) === '' && buscarLista($li)['estado'] === 'Abierta');
+cerrarLista($li, 2, $uid, [2027]);
+comprobar('al cerrar, los pendientes pasan a Falta', $est() == ['A-01' => 'Asistió', 'A-02' => 'Falta', 'A-05' => 'Falta']);
+comprobar('cerrada ya no se marca', errores(fn() => $marcar([$a2 => 'Asistió'])) === '');
+comprobar('la junta de semestre no reabre', errores(fn() => reabrirLista($li, ['id' => $uid, 'rol' => 'junta_semestre'])) === '');
+$fila = listasHasta('2027-03-18', [2027], [buscarEvento($evl)]);
+comprobar('el listado muestra solo hasta hoy, con sus totales', count($fila) === 1 && (int) $fila[0]['lista']['faltas'] === 2);
+reabrirLista($li, ['id' => $uid, 'rol' => 'junta_carrera']);
+$marcar([$a2 => 'Asistió'], [$a2 => 600]);
+comprobar('al reabrir, las faltas automáticas vuelven a pendiente', $est() == ['A-01' => 'Asistió', 'A-02' => 'Asistió', 'A-05' => null]);
+marcarPendientes($li, $uid, [2027]);
+comprobar('marcar a los pendientes', !array_diff($est(), ['Asistió']));
+$li2 = $abrir(2026, '2027-03-18', $todos);
+$evs = $guardar(null, ['titulo' => 'Sin marcas']);
+$li3 = abrirLista($evs, 2027, '2027-03-18', $uid, [2027], '2027-03-18');
+$guardar($evs, ['titulo' => 'Sin marcas', 'fecha_inicio' => '2027-04-01', 'fecha_fin' => '', 'motivo' => 'x']);
+comprobar('una lista sin marcas no impide cambiar la fecha', buscarLista($li3) === null && buscarEvento($evs)['fecha_inicio'] === '2027-04-01');
+cancelarEvento($evl, ['motivo' => 'x'], $uid);
+comprobar('la lista de un evento cancelado ya no se usa', buscarLista($li) === null);
 
 conectar(false)->exec('DROP DATABASE cronodev_pruebas');
 echo $fallas ? "$fallas de $total comprobaciones fallaron.\n" : "Las $total comprobaciones pasaron.\n";

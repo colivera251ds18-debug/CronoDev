@@ -6,6 +6,8 @@ require_once __DIR__ . '/fechas.php';
 require_once __DIR__ . '/semestres.php';
 require_once __DIR__ . '/eventos.php';
 require_once __DIR__ . '/usuarios.php';
+require_once __DIR__ . '/nomina.php';
+require_once __DIR__ . '/listas.php';
 
 set_exception_handler(function (Throwable $e): void {
     error_log((string) $e);
@@ -19,6 +21,7 @@ set_exception_handler(function (Throwable $e): void {
 session_name('cronodev');
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
 ini_set('session.use_strict_mode', '1');
+ini_set('session.gc_maxlifetime', '28800'); // 8 horas: un evento largo no debe cerrar la sesión de quien llama lista
 session_start();
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
@@ -35,7 +38,7 @@ function ir(string $url): never
     exit;
 }
 
-/** Cierra las demás sesiones cuando cambia la clave. */
+/** Cierra las demás sesiones cuando cambia la contraseña. */
 function huellaClave(array $u): string
 {
     return hash('sha256', $u['clave_hash']);
@@ -122,8 +125,10 @@ function cabecera(string $titulo, string $actual = ''): void
 {
     $u = usuarioActual();
     $menu = ['index.php' => 'Calendario'];
-    if ($u && $u['rol'] === 'junta_carrera') {
-        $menu += ['eventos.php' => 'Eventos', 'cuentas.php' => 'Cuentas'];
+    if ($u && !$u['debe_cambiar_clave']) {
+        $menu = $u['rol'] === 'junta_carrera'
+            ? $menu + ['eventos.php' => 'Eventos', 'listas.php' => 'Listas', 'nomina.php' => 'Nómina', 'cuentas.php' => 'Cuentas']
+            : $menu + ['listas.php' => 'Listas', 'nomina.php' => 'Nómina'];
     }
     ?><!DOCTYPE html>
 <html lang="es">
@@ -134,7 +139,7 @@ function cabecera(string $titulo, string $actual = ''): void
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700&amp;family=Lato:wght@400;700&amp;family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/estilos.css">
 </head>
-<body>
+<body<?= count($menu) > 1 ? ' class="con-menu"' : '' ?>>
 <header>
   <div class="franja"><div class="ancho">ISTTA · PORTAL DE CARRERA<span class="solo-ancho"> · DESARROLLO DE SISTEMAS DE INFORMACIÓN</span></div></div>
   <div class="ancho barra">
@@ -146,7 +151,7 @@ function cabecera(string $titulo, string $actual = ''): void
     </nav>
     <div class="sesion">
       <?php if ($u): ?>
-      <a href="clave.php" title="Cambiar mi clave"><?= e($u['nombre']) ?></a>
+      <a href="clave.php" title="Cambiar mi contraseña"><?= e($u['nombre']) ?></a>
       <form method="post" action="salir.php"><?= csrf() ?><button class="chico">Salir</button></form>
       <?php else: ?>
       <a href="login.php">Ingresar</a>
@@ -160,6 +165,17 @@ function cabecera(string $titulo, string $actual = ''): void
         echo '<p class="mensaje" role="status">' . e($_SESSION['mensaje']) . '</p>';
         unset($_SESSION['mensaje']);
     }
+}
+
+/** Los grados que la cuenta puede gestionar en el año. */
+function gradosPermitidos(array $u, int $anio): array
+{
+    $todos = cohortes($anio);
+    $suyos = $u['rol'] === 'junta_carrera' ? $todos : array_values(array_intersect($todos, [(int) $u['cohorte']]));
+    if (!$suyos) {
+        mostrarError(403, 'El grado de tu cuenta ya no está activo este año. Comunícate con la junta de carrera.');
+    }
+    return $suyos;
 }
 
 function pie(): void

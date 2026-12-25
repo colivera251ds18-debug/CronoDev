@@ -41,7 +41,7 @@ cabecera('Cuentas', 'cuentas.php');
 ?>
 <h1>Cuentas de las juntas</h1>
 <?php if ($temporal): ?>
-<p class="aviso" role="status"><strong>Anota esta clave: no se volverá a mostrar.</strong> Usuario <code><?= e($temporal[0]) ?></code>, clave temporal <code><?= e($temporal[1]) ?></code></p>
+<p class="aviso" role="status"><strong>Anota esta contraseña: no se volverá a mostrar.</strong> Usuario <code><?= e($temporal[0]) ?></code>, contraseña temporal <code><?= e($temporal[1]) ?></code></p>
 <?php endif ?>
 <?php if ($general): ?><p class="error" role="alert"><?= e($general) ?></p><?php endif ?>
 <div class="columnas">
@@ -53,7 +53,7 @@ cabecera('Cuentas', 'cuentas.php');
         <span class="suave"><?= e(ROLES[$c['rol']] . ($c['cohorte'] ? ', ' . nombreGrado((int) $c['cohorte'], $anio, (int) $sem['numero']) : '') . ($c['activo'] ? '' : '. Desactivada')) ?></span></div>
       <?php if ((int) $c['id'] !== (int) $u['id']): ?>
       <form method="post" class="grupo"><?= csrf() ?><input type="hidden" name="id" value="<?= $c['id'] ?>">
-        <button name="accion" value="restablecer">Nueva clave</button>
+        <button name="accion" value="restablecer">Nueva contraseña</button>
         <button name="accion" value="<?= $c['activo'] ? 'desactivar">Desactivar' : 'activar">Activar' ?></button></form>
       <?php endif ?>
     </li>

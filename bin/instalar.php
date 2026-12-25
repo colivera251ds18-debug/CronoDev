@@ -21,6 +21,13 @@ try {
     foreach (array_filter(array_map('trim', explode(';', $sql))) as $orden) {
         db()->exec($orden);
     }
+    // Pone al día una base instalada antes de separar el lugar del punto de encuentro.
+    if (!consulta("SHOW COLUMNS FROM eventos LIKE 'punto_encuentro'")->fetch()) {
+        db()->exec("ALTER TABLE eventos ADD punto_encuentro VARCHAR(160) NOT NULL DEFAULT '' AFTER lugar,
+            MODIFY asistencia ENUM('Obligatoria','Opcional','Sin lista','Participativa','Sin observación') NOT NULL");
+        db()->exec("UPDATE eventos SET asistencia = CASE asistencia WHEN 'Opcional' THEN 'Participativa' WHEN 'Sin lista' THEN 'Sin observación' ELSE asistencia END");
+        db()->exec("ALTER TABLE eventos MODIFY asistencia ENUM('Obligatoria','Participativa','Sin observación') NOT NULL");
+    }
     echo "Base de datos «{$nombre}» lista.\n";
 
     if (consulta('SELECT 1 FROM usuarios LIMIT 1')->fetch()) {
@@ -33,7 +40,7 @@ try {
         null,
         (int) semestreVigente()['anio']
     );
-    echo "Primera cuenta creada.\n  Usuario: $usuario\n  Clave temporal: $clave\nEl portal pedirá cambiarla al ingresar.\n";
+    echo "Primera cuenta creada.\n  Usuario: $usuario\n  Contraseña temporal: $clave\nEl portal pedirá cambiarla al ingresar.\n";
 } catch (ErrorValidacion $e) {
     fwrite(STDERR, implode("\n", $e->campos ?: [$e->getMessage()]) . "\n");
     exit(1);

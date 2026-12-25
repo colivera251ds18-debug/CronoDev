@@ -117,14 +117,14 @@ function cambiarClave(array $usuario, string $actual, string $nueva, string $rep
 {
     $error = [];
     if (!password_verify($actual, $usuario['clave_hash'])) {
-        $error['actual'] = 'La clave actual no es correcta.';
+        $error['actual'] = 'La contraseña actual no es correcta.';
     }
     if (mb_strlen($nueva) < CLAVE_MINIMA || strlen($nueva) > 72) {
         $error['nueva'] = 'Usa entre ' . CLAVE_MINIMA . ' y 72 caracteres.';
     } elseif ($nueva === $actual) {
-        $error['nueva'] = 'Elige una clave distinta de la actual.';
+        $error['nueva'] = 'Elige una contraseña distinta de la actual.';
     } elseif ($nueva !== $repetida) {
-        $error['repetida'] = 'Las claves no coinciden.';
+        $error['repetida'] = 'Las contraseñas no coinciden.';
     }
     if ($error) {
         throw new ErrorValidacion($error);

@@ -24,6 +24,15 @@ function semestreVigente(?string $hoy = null): array
     return end($todos);
 }
 
+/** El semestre al que pertenece una fecha: enero a julio es el primero del año. */
+function semestreDeFecha(string $fecha): ?array
+{
+    return consulta(
+        'SELECT * FROM semestres WHERE anio = ? AND numero = ?',
+        [(int) substr($fecha, 0, 4), (int) substr($fecha, 5, 2) <= 7 ? 1 : 2]
+    )->fetch() ?: null;
+}
+
 /** Los tres grados que estudian en un año: el de ingreso y los dos anteriores. */
 function cohortes(int $anio): array
 {

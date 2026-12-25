@@ -85,10 +85,44 @@ code{font:600 14px/20px "Source Code Pro",monospace}
 .marca-dia{display:block;min-height:24px;border:1px solid;border-left-width:4px;border-radius:4px;text-decoration:none}
 .marca-dia span{display:none}
 .marca-dia.pasacalle{border-color:#1e40af}.marca-dia.aniv{border-color:#5b21b6}.marca-dia.acad{border-color:#166534}.marca-dia.fer{border-color:#991b1b}
-@media (max-width:899px){.con-panel .listado{display:none}}
+.enlace{border:0;background:none;justify-content:center;color:var(--azul);font-weight:400;text-decoration:underline}
+.ventana{border:1px solid var(--borde-fuerte);border-radius:6px;padding:24px;width:min(360px,calc(100vw - 32px));color:var(--tinta)}
+.ventana:popover-open{display:flex;flex-direction:column;gap:16px}
+.ventana::backdrop{background:rgba(0,33,71,.5)}
+.ayuda{margin-top:8px}
+.paneles{display:flex;flex-direction:column;gap:16px}
+.codigo{font:600 13px/20px "Source Code Pro",monospace;color:var(--suave)}
+.alumno{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"n e b" "c e b";align-items:center;gap:2px 12px;padding:10px 16px}
+.alumno .codigo{grid-area:c}.alumno .nombre{grid-area:n;font-size:15px;line-height:20px;min-width:0}.alumno .estado{grid-area:e;justify-self:start}.alumno .boton{grid-area:b}
+.alumno.marcar{grid-template-columns:1fr auto;grid-template-areas:"n b" "c b"}
+.alumno.marcar .grupo,.alumno.marcar .estado{grid-area:b;flex-wrap:nowrap}
+.activo,.asistio{color:#166534}.retirado,.reserva{color:var(--suave)}.estado.falta{color:var(--guinda)}
+.opcion-marca{min-height:44px;color:var(--tinta)}
+#cola{position:sticky;top:8px;z-index:1}
+.opcion-marca.asistio[aria-pressed=true]{background:#166534;border-color:#166534;color:#fff}
+.opcion-marca.falta[aria-pressed=true]{background:var(--guinda);border-color:var(--guinda);color:#fff}
+#todos,.panel form>button,.panel>.boton{justify-content:center}
+.aviso ul{margin:8px 0 0;padding-left:18px}
+summary{cursor:pointer;font-weight:700}
+details .lista{margin-top:8px;max-height:260px;overflow:auto}
+details .vacia,.angosta .vacia{padding:8px 12px;color:var(--tinta)}
+.cierre{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+@media (max-width:899px){
+  .con-panel .listado,.sin-panel .paneles,.solo-pc{display:none}
+  .con-menu main{padding-bottom:140px}
+  .con-menu nav{position:fixed;z-index:2;left:0;right:0;bottom:0;gap:0;background:#fff;border-top:1px solid var(--borde)}
+  .con-menu nav a{flex:1;text-align:center;font-size:12px;padding:15px 0;border-bottom:0;border-top:3px solid transparent}
+  .con-menu nav a[aria-current]{border-color:var(--guinda)}
+  .con-menu a.boton.principal#cerrar{width:100%;min-height:44px;justify-content:center}
+  .con-menu #lista[data-marcas] .cierre{position:sticky;bottom:52px;background:var(--panel);border-top:1px solid var(--borde);margin:0 -16px;padding:10px 16px}
+}
 @media (min-width:900px){
   .ancho{padding-left:32px;padding-right:32px}
   .solo-ancho{display:inline}
+  .solo-celular{display:none}
+  .alumno{grid-template-columns:110px 1fr 90px auto;grid-template-areas:"c n e b"}
+  .alumno.marcar{grid-template-columns:110px 1fr auto;grid-template-areas:"c n b"}
+  .buscar,#todos{max-width:420px}
   .columnas{grid-template-columns:7fr 5fr}
   .fila{grid-template-columns:150px 1fr auto}
   .cuando{flex-direction:column;align-items:flex-start}

@@ -17,9 +17,10 @@ cabecera($ev['titulo'], 'index.php');
     <dt>Asistencia</dt><dd>Feriado, sin actividades ni lista</dd>
     <?php else: ?>
     <dt>Hora</dt><dd><?= e("{$ev['hora_inicio']} a {$ev['hora_fin']}") ?></dd>
-    <dt>Lugar o ruta</dt><dd><?= e($ev['lugar']) ?></dd>
+    <dt>Lugar del evento</dt><dd><?= e($ev['lugar']) ?></dd>
+    <?php if ($ev['punto_encuentro'] !== ''): ?><dt>Punto de encuentro</dt><dd><?= e($ev['punto_encuentro']) ?></dd><?php endif ?>
     <dt>Participan</dt><dd><?= e(implode(', ', array_map(fn($c) => nombreGradoEnFecha($c, $ev['fecha_inicio']), $ev['cohortes']))) ?></dd>
-    <dt>Asistencia</dt><dd><?= e(ASISTENCIAS[$ev['asistencia']]) ?></dd>
+    <dt>Asistencia</dt><dd><?= e($ev['asistencia']) ?></dd>
     <?php endif ?>
     <?php if ($ev['indicaciones'] !== ''): ?><dt>Indicaciones</dt><dd><?= nl2br(e($ev['indicaciones'])) ?></dd><?php endif ?>
   </dl>

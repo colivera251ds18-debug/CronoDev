@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 const ETIQUETAS = ['PASACALLE' => 'Pasacalle', 'ANIV' => 'Aniversario', 'ACAD' => 'Académico', 'FER' => 'Feriado'];
-const ASISTENCIAS = ['Obligatoria' => 'Obligatoria, se llama lista', 'Opcional' => 'Opcional, se llama lista', 'Sin lista' => 'No se llama lista'];
+/** Obligatoria y Participativa llevan lista; solo Obligatoria cuenta en el porcentaje de asistencia. */
+const ASISTENCIAS = ['Obligatoria', 'Participativa', 'Sin observación'];
 
 function prepararEvento(array $e): array
 {
@@ -65,6 +66,7 @@ function validarEvento(array $datos, bool $publicar, int $anio): array
         'hora_inicio' => texto($datos, 'hora_inicio'),
         'hora_fin' => texto($datos, 'hora_fin'),
         'lugar' => texto($datos, 'lugar'),
+        'punto_encuentro' => texto($datos, 'punto_encuentro'),
         'indicaciones' => str_replace("\r\n", "\n", texto($datos, 'indicaciones')),
         'asistencia' => texto($datos, 'asistencia'),
     ];
@@ -77,7 +79,7 @@ function validarEvento(array $datos, bool $publicar, int $anio): array
     if ($v['titulo'] === '') {
         $error['titulo'] = 'Escribe el nombre.';
     }
-    foreach (['titulo' => 120, 'lugar' => 160, 'indicaciones' => 400] as $campo => $max) {
+    foreach (['titulo' => 120, 'lugar' => 160, 'punto_encuentro' => 160, 'indicaciones' => 400] as $campo => $max) {
         if (mb_strlen($v[$campo]) > $max) {
             $error[$campo] = "Usa $max caracteres como máximo.";
         }
@@ -96,8 +98,8 @@ function validarEvento(array $datos, bool $publicar, int $anio): array
 
     if ($v['etiqueta'] === 'FER') {
         // Un feriado vale para todos los grados y no tiene lista.
-        $v = array_merge($v, ['hora_inicio' => '', 'hora_fin' => '', 'lugar' => '', 'asistencia' => 'Sin lista']);
-        unset($error['lugar']);
+        $v = array_merge($v, ['hora_inicio' => '', 'hora_fin' => '', 'lugar' => '', 'punto_encuentro' => '', 'asistencia' => 'Sin observación']);
+        unset($error['lugar'], $error['punto_encuentro']);
         $cohortes = cohortes($anio);
     } else {
         foreach (['hora_inicio', 'hora_fin'] as $campo) {
@@ -112,12 +114,15 @@ function validarEvento(array $datos, bool $publicar, int $anio): array
             $error['hora_fin'] = 'Debe ser después del inicio.';
         }
         if ($publicar && $v['lugar'] === '') {
-            $error['lugar'] = 'Indica el lugar o la ruta.';
+            $error['lugar'] = 'Indica el lugar del evento.';
+        }
+        if ($publicar && $v['punto_encuentro'] === '') {
+            $error['punto_encuentro'] = 'Indica el punto de encuentro.';
         }
         if ($publicar && !$cohortes) {
             $error['cohortes'] = 'Elige al menos un grado.';
         }
-        if (!isset(ASISTENCIAS[$v['asistencia']])) {
+        if (!in_array($v['asistencia'], ASISTENCIAS, true)) {
             $error['asistencia'] = 'Elige una opción.';
         }
     }
@@ -128,7 +133,7 @@ function validarEvento(array $datos, bool $publicar, int $anio): array
     return $v;
 }
 
-/** Describe los cambios de fecha, hora o lugar que los alumnos deben conocer. */
+/** Describe los cambios de fecha, hora, lugar o punto de encuentro que los alumnos deben conocer. */
 function describirCambios(array $antes, array $despues): string
 {
     $partes = [];
@@ -140,6 +145,9 @@ function describirCambios(array $antes, array $despues): string
     }
     if ($despues['lugar'] !== '' && $antes['lugar'] !== $despues['lugar']) {
         $partes[] = 'nuevo lugar, ' . $despues['lugar'];
+    }
+    if ($despues['punto_encuentro'] !== '' && $antes['punto_encuentro'] !== $despues['punto_encuentro']) {
+        $partes[] = 'nuevo punto de encuentro, ' . $despues['punto_encuentro'];
     }
     return implode('; ', $partes);
 }
@@ -174,20 +182,26 @@ function guardarEvento(?int $id, array $datos, bool $publicar, int $usuarioId, i
         $v = validarEvento($datos, $publicar, $anio);
         $v['estado'] = $publicar ? 'Publicado' : 'Borrador';
 
-        if ($antes && consulta("SELECT 1 FROM listas WHERE evento_id = ? AND estado = 'Cerrada' LIMIT 1", [$id])->fetch()) {
-            foreach (['fecha_inicio', 'fecha_fin', 'cohortes', 'etiqueta', 'asistencia'] as $campo) {
-                if ($antes[$campo] != $v[$campo]) {
-                    throw new ErrorValidacion([], 'Este evento ya tiene una lista cerrada: no se pueden cambiar la fecha, los grados, el tipo ni la asistencia.');
-                }
+        $fijos = ['fecha_inicio', 'fecha_fin', 'cohortes', 'etiqueta', 'asistencia'];
+        if ($antes && array_filter($fijos, fn($c) => $antes[$c] != $v[$c])) {
+            if (consulta(
+                "SELECT 1 FROM listas l WHERE l.evento_id = ? AND (l.estado = 'Cerrada'
+                 OR EXISTS (SELECT 1 FROM asistencias a WHERE a.lista_id = l.id AND a.estado IS NOT NULL)) LIMIT 1",
+                [$id]
+            )->fetch()) {
+                throw new ErrorValidacion([], 'Ya se llamó lista en este evento: no se pueden cambiar la fecha, los grados, el tipo ni la asistencia.');
             }
+            // Las listas abiertas sin ninguna marca se vuelven a crear con los datos nuevos.
+            consulta('DELETE a FROM asistencias a JOIN listas l ON l.id = a.lista_id WHERE l.evento_id = ?', [$id]);
+            consulta('DELETE FROM listas WHERE evento_id = ?', [$id]);
         }
         $cambios = $yaPublicado ? describirCambios($antes, $v) : '';
         $motivo = $cambios !== '' ? exigirMotivo($datos) : '';
 
-        $campos = ['titulo', 'etiqueta', 'fecha_inicio', 'fecha_fin', 'hora_inicio', 'hora_fin', 'lugar', 'indicaciones', 'asistencia', 'estado'];
+        $campos = ['titulo', 'etiqueta', 'fecha_inicio', 'fecha_fin', 'hora_inicio', 'hora_fin', 'lugar', 'punto_encuentro', 'indicaciones', 'asistencia', 'estado'];
         $valores = array_map(fn($c) => in_array($c, ['hora_inicio', 'hora_fin'], true) && $v[$c] === '' ? null : $v[$c], $campos);
         if ($id === null) {
-            consulta('INSERT INTO eventos (' . implode(',', $campos) . ',creado_por) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [...$valores, $usuarioId]);
+            consulta('INSERT INTO eventos (' . implode(',', $campos) . ',creado_por) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [...$valores, $usuarioId]);
             $id = (int) db()->lastInsertId();
         } else {
             consulta('UPDATE eventos SET ' . implode('=?,', $campos) . '=? WHERE id = ?', [...$valores, $id]);

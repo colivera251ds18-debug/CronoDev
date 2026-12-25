@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $general = $ex->getMessage();
         $guardado = $id ? buscarEvento($id) : null;
         $abierto = ['id' => $id, 'estado' => $guardado['estado'] ?? 'Borrador', 'cohortes' => array_map('intval', array_filter((array) ($_POST['cohortes'] ?? []), 'is_scalar'))];
-        foreach (['titulo', 'etiqueta', 'fecha_inicio', 'fecha_fin', 'hora_inicio', 'hora_fin', 'lugar', 'indicaciones', 'asistencia'] as $c) {
+        foreach (['titulo', 'etiqueta', 'fecha_inicio', 'fecha_fin', 'hora_inicio', 'hora_fin', 'lugar', 'punto_encuentro', 'indicaciones', 'asistencia'] as $c) {
             $abierto[$c] = $accion === 'cancelar' && $guardado ? $guardado[$c] : texto($_POST, $c);
         }
         if ($accion === 'cancelar' && $guardado) {
@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 } elseif (isset($_GET['nuevo'])) {
     $abierto = ['id' => null, 'estado' => 'Borrador', 'titulo' => '', 'etiqueta' => 'PASACALLE', 'fecha_inicio' => '', 'fecha_fin' => '',
-        'hora_inicio' => '', 'hora_fin' => '', 'lugar' => '', 'indicaciones' => '', 'asistencia' => 'Obligatoria', 'cohortes' => cohortes($anio)];
+        'hora_inicio' => '', 'hora_fin' => '', 'lugar' => '', 'punto_encuentro' => '', 'indicaciones' => '', 'asistencia' => 'Obligatoria', 'cohortes' => cohortes($anio)];
 } elseif (isset($_GET['id'])) {
     $abierto = buscarEvento((int) texto($_GET, 'id'));
     if (!$abierto) {
@@ -109,18 +109,22 @@ cabecera('Eventos', 'eventos.php');
           <label>Hora de inicio <input type="time" name="hora_inicio" data-avisa value="<?= e($a['hora_inicio']) ?>"<?= invalido($errores, 'hora_inicio') ?>><?= errorCampo($errores, 'hora_inicio') ?></label>
           <label>Hora de fin <input type="time" name="hora_fin" data-avisa value="<?= e($a['hora_fin']) ?>"<?= invalido($errores, 'hora_fin') ?>><?= errorCampo($errores, 'hora_fin') ?></label>
         </div>
-        <label>Lugar o ruta <input name="lugar" maxlength="160" data-avisa value="<?= e($a['lugar']) ?>"<?= invalido($errores, 'lugar') ?>><?= errorCampo($errores, 'lugar') ?></label>
+        <label>Lugar del evento <input name="lugar" maxlength="160" data-avisa value="<?= e($a['lugar']) ?>"<?= invalido($errores, 'lugar') ?>><?= errorCampo($errores, 'lugar') ?></label>
+        <label>Punto de encuentro <input name="punto_encuentro" maxlength="160" data-avisa value="<?= e($a['punto_encuentro']) ?>"<?= invalido($errores, 'punto_encuentro') ?>><?= errorCampo($errores, 'punto_encuentro') ?></label>
         <fieldset><legend>Grados que participan</legend><div class="grupo">
           <?php foreach (cohortes($anio) as $c): ?><label class="opcion"><input type="checkbox" name="cohortes[]" value="<?= $c ?>"<?= in_array($c, $a['cohortes'], true) ? ' checked' : '' ?>> <?= e(nombreGrado($c, $anio, (int) $sem['numero'])) ?></label><?php endforeach ?>
         </div><?= errorCampo($errores, 'cohortes') ?></fieldset>
-        <label>Asistencia <select name="asistencia"><?php foreach (ASISTENCIAS as $k => $n): ?><option value="<?= $k ?>"<?= $a['asistencia'] === $k ? ' selected' : '' ?>><?= e($n) ?></option><?php endforeach ?></select><?= errorCampo($errores, 'asistencia') ?></label>
+        <fieldset><legend>Asistencia</legend><div class="grupo">
+          <?php foreach (ASISTENCIAS as $n): ?><label class="opcion"><input type="radio" name="asistencia" value="<?= e($n) ?>"<?= $a['asistencia'] === $n ? ' checked' : '' ?>> <?= e($n) ?></label><?php endforeach ?>
+        </div><?= errorCampo($errores, 'asistencia') ?>
+        <p class="suave ayuda">En las obligatorias y participativas se llama lista. Solo las obligatorias cuentan en el porcentaje.</p></fieldset>
       </div>
-      <p class="suave" data-feriado>Los feriados valen para todos los grados y no tienen lista de asistencia.</p>
+      <p class="suave" data-feriado>Los feriados valen para todos los grados y no llevan lista.</p>
       <label>Indicaciones para los alumnos (opcional) <textarea name="indicaciones" rows="2" maxlength="400"<?= invalido($errores, 'indicaciones') ?>><?= e($a['indicaciones']) ?></textarea><?= errorCampo($errores, 'indicaciones') ?></label>
       <?php if ($publicado): ?>
       <div class="aviso" id="cambio">
         <label>Motivo del cambio o de la cancelación <input name="motivo" maxlength="120" value="<?= e(texto($_POST, 'motivo')) ?>"<?= invalido($errores, 'motivo') ?>><?= errorCampo($errores, 'motivo') ?></label>
-        <p>Si cambias la fecha, la hora o el lugar, o si cancelas, se publica un aviso con este motivo.</p>
+        <p>Si cambias la fecha, la hora, el lugar o el punto de encuentro, o si cancelas, se publica un aviso con este motivo.</p>
       </div>
       <?php endif ?>
       <div class="grupo acciones">

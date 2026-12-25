@@ -9,21 +9,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         cambiarClave($u, $c('actual'), $c('nueva'), $c('repetida'));
         iniciarSesion(buscarUsuario((int) $u['id']));
-        mensaje('Clave actualizada.');
-        ir($u['rol'] === 'junta_carrera' ? 'eventos.php' : 'index.php');
+        mensaje('Contraseña actualizada.');
+        ir($u['rol'] === 'junta_carrera' ? 'eventos.php' : 'listas.php');
     } catch (ErrorValidacion $ex) {
         $errores = $ex->campos;
     }
 }
-cabecera('Cambiar clave');
+cabecera('Cambiar contraseña');
 ?>
 <form class="caja angosta" method="post">
-  <h1>Cambiar clave</h1>
-  <?php if ($u['debe_cambiar_clave']): ?><p>Tu clave es temporal. Elige una propia para continuar.</p><?php endif ?>
+  <h1>Cambiar contraseña</h1>
+  <?php if ($u['debe_cambiar_clave']): ?><p>Tu contraseña es temporal. Elige una propia para continuar.</p><?php endif ?>
   <?= csrf() ?>
-  <?php foreach (['actual' => 'Clave actual', 'nueva' => 'Clave nueva (8 caracteres o más)', 'repetida' => 'Repite la clave nueva'] as $k => $n): ?>
+  <?php foreach (['actual' => 'Contraseña actual', 'nueva' => 'Contraseña nueva (8 caracteres o más)', 'repetida' => 'Repite la contraseña nueva'] as $k => $n): ?>
   <label><?= e($n) ?> <input name="<?= $k ?>" type="password" required autocomplete="<?= $k === 'actual' ? 'current' : 'new' ?>-password"<?= invalido($errores, $k) ?>><?= errorCampo($errores, $k) ?></label>
   <?php endforeach ?>
-  <button class="principal">Guardar clave</button>
+  <button class="principal">Guardar contraseña</button>
 </form>
 <?php pie();
