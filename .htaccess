@@ -1,0 +1,8 @@
+# El sitio vive en public/. Esto evita listar el resto del proyecto y mandar
+# a quien entre a la raíz hacia la carpeta pública. En el hosting, además,
+# apunta el dominio directamente a public/ (ver README).
+Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^$ public/ [R=302,L]
+</IfModule>

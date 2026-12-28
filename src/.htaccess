@@ -1,0 +1,9 @@
+# Estas carpetas no se sirven por la web: solo las usa PHP desde el servidor.
+# Evita que alguien descargue el esquema, la configuración o el código abriendo su URL.
+<IfModule mod_authz_core.c>
+  Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+  Order allow,deny
+  Deny from all
+</IfModule>

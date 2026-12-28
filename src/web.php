@@ -18,14 +18,23 @@ set_exception_handler(function (Throwable $e): void {
         . 'Si acabas de instalar el portal, revisa que MySQL esté encendido y que hayas ejecutado <code>php bin/instalar.php</code>.</p></html>';
 });
 
+$conHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
 session_name('cronodev');
-session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
-ini_set('session.use_strict_mode', '1');
-ini_set('session.gc_maxlifetime', '28800'); // 8 horas: un evento largo no debe cerrar la sesión de quien llama lista
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => $conHttps]);
+ini_set('session.use_strict_mode', '1');     // ignora un identificador de sesión que el servidor no haya emitido
+ini_set('session.use_only_cookies', '1');    // el identificador no puede viajar en la URL
+ini_set('session.sid_length', '48');         // identificador de sesión más largo y difícil de adivinar
+ini_set('session.sid_bits_per_character', '6');
+ini_set('session.gc_maxlifetime', '28800');  // 8 horas: un evento largo no debe cerrar la sesión de quien llama lista
 session_start();
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
-header("Content-Security-Policy: default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+header('Referrer-Policy: same-origin');
+header('Cross-Origin-Opener-Policy: same-origin');
+header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; form-action 'self'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+if ($conHttps) {
+    header('Strict-Transport-Security: max-age=31536000'); // exige HTTPS en las siguientes visitas
+}
 
 function e(mixed $v): string
 {

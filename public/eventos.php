@@ -78,7 +78,7 @@ cabecera('Eventos', 'eventos.php');
           <span class="suave"><?= e(implode(', ', array_filter([$ev['hora_inicio'] ? trim("{$ev['hora_inicio']} a {$ev['hora_fin']}", ' a') : '', $ev['lugar']])) ?: 'Falta la hora y el lugar') ?></span>
           <span class="suave"><?= e(count($ev['cohortes']) === 3 ? 'Todos los grados' : (implode(' y ', array_map(fn($c) => nombreGradoEnFecha($c, $ev['fecha_inicio']), $ev['cohortes'])) ?: 'Falta elegir los grados')) ?></span>
           <?php endif ?></span>
-        <span class="estado <?= strtolower($ev['estado']) ?>"><?= $ev['estado'] ?></span>
+        <span class="estado <?= strtolower($ev['estado']) ?>"><?= e($ev['estado']) ?></span>
       </a></li>
       <?php endforeach ?>
       <?php if (!$hay): ?><li class="vacia">No hay eventos aquí todavía.</li><?php endif ?>

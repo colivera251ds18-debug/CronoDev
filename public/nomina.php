@@ -117,7 +117,7 @@ cabecera('Nómina', 'nomina.php');
       <li class="alumno<?= $ficha['id'] == $a['id'] ? ' elegida' : '' ?>" data-texto="<?= e("{$a['codigo']} {$a['apellidos']} {$a['nombres']}") ?>">
         <span class="codigo"><?= e($a['codigo']) ?></span>
         <strong class="nombre"><?= e("{$a['apellidos']}, {$a['nombres']}") ?></strong>
-        <span class="estado <?= strtolower($a['estado']) ?>"><?= $a['estado'] ?></span>
+        <span class="estado <?= strtolower($a['estado']) ?>"><?= e($a['estado']) ?></span>
         <a class="boton" href="<?= $volver ?>&amp;id=<?= $a['id'] ?>" aria-label="Editar a <?= e("{$a['nombres']} {$a['apellidos']}") ?>">Editar</a>
       </li>
       <?php endforeach ?>
