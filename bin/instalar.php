@@ -28,6 +28,10 @@ try {
         db()->exec("UPDATE eventos SET asistencia = CASE asistencia WHEN 'Opcional' THEN 'Participativa' WHEN 'Sin lista' THEN 'Sin observación' ELSE asistencia END");
         db()->exec("ALTER TABLE eventos MODIFY asistencia ENUM('Obligatoria','Participativa','Sin observación') NOT NULL");
     }
+    // Agrega el tipo Conmemoración a una base instalada antes de que existiera.
+    if (!str_contains((string) consulta("SHOW COLUMNS FROM eventos LIKE 'etiqueta'")->fetch()['Type'], "'CONM'")) {
+        db()->exec("ALTER TABLE eventos MODIFY etiqueta ENUM('PASACALLE','ANIV','ACAD','FER','CONM') NOT NULL");
+    }
     echo "Base de datos «{$nombre}» lista.\n";
 
     if (consulta('SELECT 1 FROM usuarios LIMIT 1')->fetch()) {

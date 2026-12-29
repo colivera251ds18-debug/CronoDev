@@ -1,7 +1,9 @@
 <?php
 declare(strict_types=1);
 
-const ETIQUETAS = ['PASACALLE' => 'Pasacalle', 'ANIV' => 'Aniversario', 'ACAD' => 'Académico', 'FER' => 'Feriado'];
+const ETIQUETAS = ['PASACALLE' => 'Pasacalle', 'ANIV' => 'Aniversario', 'ACAD' => 'Académico', 'FER' => 'Feriado', 'CONM' => 'Conmemoración'];
+/** Solo marcan una fecha: valen para todos los grados y no llevan hora, lugar ni lista. */
+const SOLO_FECHA = ['FER', 'CONM'];
 /** Obligatoria y Participativa llevan lista; solo Obligatoria cuenta en el porcentaje de asistencia. */
 const ASISTENCIAS = ['Obligatoria', 'Participativa', 'Sin observación'];
 
@@ -96,8 +98,7 @@ function validarEvento(array $datos, bool $publicar, int $anio): array
         $error['fecha_fin'] = "La fecha debe ser de $anio.";
     }
 
-    if ($v['etiqueta'] === 'FER') {
-        // Un feriado vale para todos los grados y no tiene lista.
+    if (in_array($v['etiqueta'], SOLO_FECHA, true)) {
         $v = array_merge($v, ['hora_inicio' => '', 'hora_fin' => '', 'lugar' => '', 'punto_encuentro' => '', 'asistencia' => 'Sin observación']);
         unset($error['lugar'], $error['punto_encuentro']);
         $cohortes = cohortes($anio);

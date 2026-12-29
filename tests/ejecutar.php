@@ -73,6 +73,9 @@ comprobar('un publicado no vuelve a borrador', buscarEvento($id)['estado'] === '
 $fer = $guardar(null, ['etiqueta' => 'FER', 'cohortes' => [], 'lugar' => '', 'hora_inicio' => '', 'hora_fin' => '', 'asistencia' => 'Obligatoria']);
 $e = buscarEvento($fer);
 comprobar('un feriado vale para todos y no lleva lista', $e['cohortes'] === [2027, 2026, 2025] && $e['asistencia'] === 'Sin observación' && $e['punto_encuentro'] === '');
+$conm = $guardar(null, ['etiqueta' => 'CONM', 'cohortes' => [], 'lugar' => '', 'hora_inicio' => '', 'hora_fin' => '', 'asistencia' => 'Obligatoria']);
+$e = buscarEvento($conm);
+comprobar('una conmemoración vale para todos y no lleva lista', $e['etiqueta'] === 'CONM' && $e['estado'] === 'Publicado' && $e['cohortes'] === [2027, 2026, 2025] && $e['asistencia'] === 'Sin observación' && $e['hora_inicio'] === '');
 
 $b = $guardar(null, [], false);
 comprobar('el público no recibe borradores', !in_array($b, array_column(buscarEventos('2027-01-01', '2027-12-31', false), 'id')));

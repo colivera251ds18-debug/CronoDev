@@ -13,8 +13,8 @@ cabecera($ev['titulo'], 'index.php');
   <h1><?= e($ev['titulo']) ?></h1>
   <dl>
     <dt>Fecha</dt><dd><?= e(rangoFechas($ev['fecha_inicio'], $ev['fecha_fin'])) ?></dd>
-    <?php if ($ev['etiqueta'] === 'FER'): ?>
-    <dt>Asistencia</dt><dd>Feriado, sin actividades ni lista</dd>
+    <?php if (in_array($ev['etiqueta'], SOLO_FECHA, true)): ?>
+    <dt>Asistencia</dt><dd><?= $ev['etiqueta'] === 'FER' ? 'Feriado, sin actividades ni lista' : 'Conmemoración, no es feriado ni lleva lista' ?></dd>
     <?php else: ?>
     <dt>Hora</dt><dd><?= e("{$ev['hora_inicio']} a {$ev['hora_fin']}") ?></dd>
     <dt>Lugar del evento</dt><dd><?= e($ev['lugar']) ?></dd>

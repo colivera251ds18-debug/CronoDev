@@ -74,7 +74,7 @@ cabecera('Eventos', 'eventos.php');
       <li><a class="fila<?= $abierto && $abierto['id'] == $ev['id'] ? ' elegida' : '' ?>" href="eventos.php?id=<?= $ev['id'] ?>">
         <span class="cuando"><strong><?= e(rangoFechas($ev['fecha_inicio'], $ev['fecha_fin'])) ?></strong><?= etiqueta($ev['etiqueta']) ?></span>
         <span><strong class="nombre<?= $ev['estado'] === 'Cancelado' ? ' tachado' : '' ?>"><?= e($ev['titulo']) ?></strong>
-          <?php if ($ev['etiqueta'] !== 'FER'): ?>
+          <?php if (!in_array($ev['etiqueta'], SOLO_FECHA, true)): ?>
           <span class="suave"><?= e(implode(', ', array_filter([$ev['hora_inicio'] ? trim("{$ev['hora_inicio']} a {$ev['hora_fin']}", ' a') : '', $ev['lugar']])) ?: 'Falta la hora y el lugar') ?></span>
           <span class="suave"><?= e(count($ev['cohortes']) === 3 ? 'Todos los grados' : (implode(' y ', array_map(fn($c) => nombreGradoEnFecha($c, $ev['fecha_inicio']), $ev['cohortes'])) ?: 'Falta elegir los grados')) ?></span>
           <?php endif ?></span>
@@ -104,7 +104,7 @@ cabecera('Eventos', 'eventos.php');
         <label>Fecha <input type="date" name="fecha_inicio" data-avisa min="<?= $anio ?>-01-01" max="<?= $anio ?>-12-31" value="<?= e($a['fecha_inicio']) ?>"<?= invalido($errores, 'fecha_inicio') ?>><?= errorCampo($errores, 'fecha_inicio') ?></label>
         <label>Hasta (opcional) <input type="date" name="fecha_fin" data-avisa min="<?= $anio ?>-01-01" max="<?= $anio ?>-12-31" value="<?= e($a['fecha_fin'] === $a['fecha_inicio'] ? '' : $a['fecha_fin']) ?>"<?= invalido($errores, 'fecha_fin') ?>><?= errorCampo($errores, 'fecha_fin') ?></label>
       </div>
-      <div data-no-feriado>
+      <div data-con-lista>
         <div class="par">
           <label>Hora de inicio <input type="time" name="hora_inicio" data-avisa value="<?= e($a['hora_inicio']) ?>"<?= invalido($errores, 'hora_inicio') ?>><?= errorCampo($errores, 'hora_inicio') ?></label>
           <label>Hora de fin <input type="time" name="hora_fin" data-avisa value="<?= e($a['hora_fin']) ?>"<?= invalido($errores, 'hora_fin') ?>><?= errorCampo($errores, 'hora_fin') ?></label>
@@ -119,7 +119,7 @@ cabecera('Eventos', 'eventos.php');
         </div><?= errorCampo($errores, 'asistencia') ?>
         <p class="suave ayuda">En las obligatorias y participativas se llama lista. Solo las obligatorias cuentan en el porcentaje.</p></fieldset>
       </div>
-      <p class="suave" data-feriado>Los feriados valen para todos los grados y no llevan lista.</p>
+      <p class="suave" data-solo-fecha>Los feriados y las conmemoraciones valen para todos los grados y no llevan lista.</p>
       <label>Indicaciones para los alumnos (opcional) <textarea name="indicaciones" rows="2" maxlength="400"<?= invalido($errores, 'indicaciones') ?>><?= e($a['indicaciones']) ?></textarea><?= errorCampo($errores, 'indicaciones') ?></label>
       <?php if ($publicado): ?>
       <div class="aviso" id="cambio">

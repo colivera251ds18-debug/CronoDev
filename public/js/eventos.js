@@ -5,9 +5,9 @@
 
   const mostrar = (selector, visible) => form.querySelectorAll(selector).forEach(n => { n.hidden = !visible; });
   const tipo = () => {
-    const feriado = form.elements.etiqueta.value === 'FER';
-    mostrar('[data-no-feriado]', !feriado);
-    mostrar('[data-feriado]', feriado);
+    const soloFecha = ['FER', 'CONM'].includes(form.elements.etiqueta.value);
+    mostrar('[data-con-lista]', !soloFecha);
+    mostrar('[data-solo-fecha]', soloFecha);
   };
   form.addEventListener('change', tipo);
   tipo();

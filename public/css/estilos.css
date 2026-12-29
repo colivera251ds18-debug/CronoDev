@@ -42,7 +42,7 @@ input:not([type=radio]):not([type=checkbox]),select,textarea{width:100%;min-heig
 .error{color:var(--guinda);font-weight:400}
 fieldset .error{display:block;margin-top:6px}
 .par{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-[data-no-feriado]{display:flex;flex-direction:column;gap:16px}
+[data-con-lista]{display:flex;flex-direction:column;gap:16px}
 .filtros{flex-direction:row;flex-wrap:wrap;align-items:flex-end;gap:12px}
 .filtros label{flex:1 1 130px;max-width:220px}
 .caja{background:#fff;border:1px solid var(--borde);border-radius:6px;padding:16px}
@@ -73,7 +73,7 @@ code{font:600 14px/20px "Source Code Pro",monospace}
 .etiqueta,.estado{border:1px solid;border-radius:4px;padding:2px 8px;font:600 12px/16px "Source Code Pro",monospace;white-space:nowrap}
 .estado{font:700 12px/16px Lato,sans-serif}
 .publicado{color:var(--azul)}.borrador{color:#92400e;background:#fffbeb;border-color:#fde68a}.cancelado{color:var(--suave);background:#f1f5f9;border-color:var(--borde)}
-.pasacalle{color:#1e40af;background:#eff6ff;border-color:#bfdbfe}.aniv{color:#5b21b6;background:#f5f3ff;border-color:#ddd6fe}.acad{color:#166534;background:#f0fdf4;border-color:#bbf7d0}.fer{color:#991b1b;background:#fef2f2;border-color:#fecaca}
+.pasacalle{color:#1e40af;background:#eff6ff;border-color:#bfdbfe}.aniv{color:#5b21b6;background:#f5f3ff;border-color:#ddd6fe}.acad{color:#166534;background:#f0fdf4;border-color:#bbf7d0}.fer{color:#991b1b;background:#fef2f2;border-color:#fecaca}.conm{color:#92400e;background:#fffbeb;border-color:#fde68a}
 .meses{display:grid;gap:20px}
 .mes{background:#fff;border:1px solid var(--borde);border-radius:6px;overflow:hidden;min-width:0}
 .mes h2{padding:10px 14px;font-size:16px;line-height:22px;background:var(--panel);border-bottom:1px solid var(--borde)}
@@ -84,7 +84,7 @@ code{font:600 14px/20px "Source Code Pro",monospace}
 .dia.hoy>span{align-self:flex-start;background:var(--azul);color:#fff;border-radius:4px;padding:0 5px}
 .marca-dia{display:block;min-height:24px;border:1px solid;border-left-width:4px;border-radius:4px;text-decoration:none}
 .marca-dia span{display:none}
-.marca-dia.pasacalle{border-color:#1e40af}.marca-dia.aniv{border-color:#5b21b6}.marca-dia.acad{border-color:#166534}.marca-dia.fer{border-color:#991b1b}
+.marca-dia.pasacalle{border-color:#1e40af}.marca-dia.aniv{border-color:#5b21b6}.marca-dia.acad{border-color:#166534}.marca-dia.fer{border-color:#991b1b}.marca-dia.conm{border-color:#92400e}
 .enlace{border:0;background:none;justify-content:center;color:var(--azul);font-weight:400;text-decoration:underline}
 .ventana{border:1px solid var(--borde-fuerte);border-radius:6px;padding:24px;width:min(360px,calc(100vw - 32px));color:var(--tinta)}
 .ventana:popover-open{display:flex;flex-direction:column;gap:16px}
