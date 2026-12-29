@@ -85,7 +85,7 @@ cabecera('Calendario', 'index.php');
   <li><a class="fila" href="evento.php?id=<?= $ev['id'] ?>">
     <span class="cuando"><strong><?= e(rangoFechas($ev['fecha_inicio'], $ev['fecha_fin'])) ?></strong><?= etiqueta($ev['etiqueta']) ?></span>
     <span><strong class="nombre<?= $ev['estado'] === 'Cancelado' ? ' tachado' : '' ?>"><?= e($ev['titulo']) ?></strong>
-      <?php if ($ev['etiqueta'] !== 'FER'): ?><span class="suave"><?= e("{$ev['hora_inicio']} a {$ev['hora_fin']}, {$ev['lugar']}") ?></span><?php endif ?></span>
+      <?php if (!in_array($ev['etiqueta'], SOLO_FECHA, true)): ?><span class="suave"><?= e("{$ev['hora_inicio']} a {$ev['hora_fin']}, {$ev['lugar']}") ?></span><?php endif ?></span>
     <?php if ($ev['estado'] === 'Cancelado'): ?><span class="estado cancelado">Cancelado</span><?php endif ?>
   </a></li>
   <?php endforeach ?>
