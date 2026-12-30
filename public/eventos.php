@@ -3,7 +3,14 @@ require __DIR__ . '/../src/web.php';
 
 $u = exigirSesion('junta_carrera');
 $sem = semestreVigente();
-$anio = (int) $sem['anio'];
+$anio = anioElegido($u, (int) $sem['anio']);
+if (isset($_GET['id']) && ($pedido = buscarEvento((int) texto($_GET, 'id')))) {
+    $anio = (int) substr($pedido['fecha_inicio'], 0, 4);
+}
+$numero = $anio === (int) $sem['anio'] ? (int) $sem['numero'] : ($anio < $sem['anio'] ? 2 : 1); // para nombrar los grados
+$todosLosSemestres = semestres();
+$faltaSemestre = end($todosLosSemestres)['id'] === $sem['id'] && $sem['fecha_fin'] < date('Y-m-d', strtotime('+60 days'));
+$volver = "eventos.php?anio=$anio";
 $errores = [];
 $general = '';
 $abierto = null; // valores del formulario; null = cerrado
@@ -28,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mensaje('Borrador eliminado.');
                 break;
         }
-        ir('eventos.php');
+        ir($volver);
     } catch (ErrorValidacion $ex) {
         $errores = $ex->campos;
         $general = $ex->getMessage();
@@ -59,14 +66,16 @@ cabecera('Eventos', 'eventos.php');
 ?>
 <div class="titulo">
   <div><h1>Gestión de eventos</h1><p class="suave">Año <?= $anio ?>. Lo que publiques aparece en el calendario de los alumnos.</p></div>
-  <a class="boton principal" href="eventos.php?nuevo=1">Nuevo evento</a>
+  <div class="grupo"><a class="boton" href="semestres.php">Semestres</a><a class="boton principal" href="<?= $volver ?>&amp;nuevo=1">Nuevo evento</a></div>
 </div>
+<?php if ($faltaSemestre): $sig = semestreSiguiente() ?><p class="aviso"><strong>Falta registrar el semestre <?= e("{$sig['anio']} " . ROMANOS[$sig['numero']]) ?>.</strong> Sin él, los alumnos no pasan de ciclo. <a href="semestres.php">Registrarlo</a></p><?php endif ?>
+<?php selectorAnio($u, $anio, 'eventos.php') ?>
 <div class="<?= $abierto ? 'columnas con-panel' : '' ?>">
   <section class="listado" aria-label="Lista de eventos">
     <div class="grupo">
-      <a class="opcion" href="eventos.php"<?= $filtro === '' ? ' aria-current="true"' : '' ?>>Todos (<?= count($todos) ?>)</a>
+      <a class="opcion" href="<?= $volver ?>"<?= $filtro === '' ? ' aria-current="true"' : '' ?>>Todos (<?= count($todos) ?>)</a>
       <?php foreach ($estados as $k => $n): ?>
-      <a class="opcion" href="eventos.php?estado=<?= $k ?>"<?= $filtro === $k ? ' aria-current="true"' : '' ?>><?= $n ?> (<?= $contar($k) ?>)</a>
+      <a class="opcion" href="<?= $volver ?>&amp;estado=<?= $k ?>"<?= $filtro === $k ? ' aria-current="true"' : '' ?>><?= $n ?> (<?= $contar($k) ?>)</a>
       <?php endforeach ?>
     </div>
     <ul class="lista">
@@ -87,7 +96,7 @@ cabecera('Eventos', 'eventos.php');
 
   <?php if ($abierto): $a = $abierto; $cancelado = $a['estado'] === 'Cancelado'; $publicado = $a['estado'] === 'Publicado' ?>
   <section class="caja panel">
-    <div class="titulo"><h2><?= $cancelado ? 'Evento cancelado' : ($a['id'] ? 'Editar evento' : 'Nuevo evento') ?></h2><a class="boton" href="eventos.php">Cerrar</a></div>
+    <div class="titulo"><h2><?= $cancelado ? 'Evento cancelado' : ($a['id'] ? 'Editar evento' : 'Nuevo evento') ?></h2><a class="boton" href="<?= $volver ?>">Cerrar</a></div>
     <?php if ($general): ?><p class="error" role="alert"><?= e($general) ?></p><?php endif ?>
     <?php if ($cancelado): ?>
     <p><strong><?= e($a['titulo']) ?></strong>, <?= e(rangoFechas($a['fecha_inicio'], $a['fecha_fin'])) ?>.</p>
@@ -95,7 +104,7 @@ cabecera('Eventos', 'eventos.php');
     <p class="suave">Se conserva como registro y ya no se edita.</p>
     <?php else: ?>
     <form method="post" action="eventos.php" id="form-evento" novalidate<?= $publicado ? ' data-publicado' : '' ?>>
-      <?= csrf() ?><input type="hidden" name="id" value="<?= e($a['id']) ?>">
+      <?= csrf() ?><input type="hidden" name="anio" value="<?= $anio ?>"><input type="hidden" name="id" value="<?= e($a['id']) ?>">
       <fieldset><legend>Tipo de evento</legend><div class="grupo">
         <?php foreach (ETIQUETAS as $k => $n): ?><label class="opcion"><input type="radio" name="etiqueta" value="<?= $k ?>"<?= $a['etiqueta'] === $k ? ' checked' : '' ?>> <?= e($n) ?></label><?php endforeach ?>
       </div><?= errorCampo($errores, 'etiqueta') ?></fieldset>
@@ -112,7 +121,7 @@ cabecera('Eventos', 'eventos.php');
         <label>Lugar del evento <input name="lugar" maxlength="160" data-avisa value="<?= e($a['lugar']) ?>"<?= invalido($errores, 'lugar') ?>><?= errorCampo($errores, 'lugar') ?></label>
         <label>Punto de encuentro <input name="punto_encuentro" maxlength="160" data-avisa value="<?= e($a['punto_encuentro']) ?>"<?= invalido($errores, 'punto_encuentro') ?>><?= errorCampo($errores, 'punto_encuentro') ?></label>
         <fieldset><legend>Grados que participan</legend><div class="grupo">
-          <?php foreach (cohortes($anio) as $c): ?><label class="opcion"><input type="checkbox" name="cohortes[]" value="<?= $c ?>"<?= in_array($c, $a['cohortes'], true) ? ' checked' : '' ?>> <?= e(nombreGrado($c, $anio, (int) $sem['numero'])) ?></label><?php endforeach ?>
+          <?php foreach (cohortes($anio) as $c): ?><label class="opcion"><input type="checkbox" name="cohortes[]" value="<?= $c ?>"<?= in_array($c, $a['cohortes'], true) ? ' checked' : '' ?>> <?= e(nombreGrado($c, $anio, $numero)) ?></label><?php endforeach ?>
         </div><?= errorCampo($errores, 'cohortes') ?></fieldset>
         <fieldset><legend>Asistencia</legend><div class="grupo">
           <?php foreach (ASISTENCIAS as $n): ?><label class="opcion"><input type="radio" name="asistencia" value="<?= e($n) ?>"<?= $a['asistencia'] === $n ? ' checked' : '' ?>> <?= e($n) ?></label><?php endforeach ?>

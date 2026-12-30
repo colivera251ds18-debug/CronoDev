@@ -133,14 +133,14 @@ comprobar('ni edita a un alumno de otro grado', errores(fn() => $agregar(['codig
 comprobar('ni lo elimina', errores(fn() => eliminarAlumno($otro, 2027, $sem, $uid, [2027])) === '');
 
 $filas = leerCsv(mb_convert_encoding("Código;Nombres;Apellidos\r\nA-02;Ana;Ñaupari\r\n\r\nA-02;Eva;Díaz\r\nA-01;Leo;Paz\r\nA-03;;Paz\r\n", 'Windows-1252', 'UTF-8'));
-$rev = revisarImportacion($filas);
+$rev = revisarImportacion($filas, 2027, $sem);
 comprobar('lee un CSV de Excel con sus columnas y tildes', count($rev['validos']) === 1 && $rev['validos'][0]['apellidos'] === 'Ñaupari');
 comprobar('explica cada fila rechazada', array_column($rev['rechazados'], 'fila') === [4, 5, 6] && str_contains($rev['rechazados'][0]['motivo'], 'se repite') && str_contains($rev['rechazados'][1]['motivo'], 'registrado'));
 comprobar('importa solo las válidas', importarAlumnos($filas, 2027, $sem, $uid, [2027]) === 1 && importarAlumnos($filas, 2027, $sem, $uid, [2027]) === 0);
 comprobar('acepta comas y archivo sin cabecera', leerCsv("X-1,Paz,Ana\n")[0]['nombres'] === 'Ana');
 comprobar('rechaza un CSV sin las columnas', errores(fn() => leerCsv("codigo,nombre\n1,Ana\n")) === 'archivo');
 comprobar('rechaza un CSV vacío', errores(fn() => leerCsv("\n")) === 'archivo');
-comprobar('códigos numéricos repetidos', count(revisarImportacion(leerCsv("20270001,Paz,Ana\n20270001,Paz,Eva\n"))['validos']) === 1);
+comprobar('códigos numéricos repetidos', count(revisarImportacion(leerCsv("20270001,Paz,Ana\n20270001,Paz,Eva\n"), 2027, $sem)['validos']) === 1);
 comprobar('lo exportado se puede volver a leer', leerCsv(csvNomina(alumnosDeGrado(2027, (int) $sem['id'])))[0]['codigo'] === 'A-02');
 $a3 = $agregar(['codigo' => 'A-03']);
 $ret = $agregar(['codigo' => 'A-04', 'estado' => 'Retirado']);
@@ -195,6 +195,57 @@ $guardar($evs, ['titulo' => 'Sin marcas', 'fecha_inicio' => '2027-04-01', 'fecha
 comprobar('una lista sin marcas no impide cambiar la fecha', buscarLista($li3) === null && buscarEvento($evs)['fecha_inicio'] === '2027-04-01');
 cancelarEvento($evl, ['motivo' => 'x'], $uid);
 comprobar('la lista de un evento cancelado ya no se usa', buscarLista($li) === null);
+
+// Semestres y paso de ciclo
+$reg = fn(int $a, int $n, string $i, string $f, ?int $id = null) => guardarSemestre($id, ['anio' => (string) $a, 'numero' => (string) $n, 'fecha_inicio' => $i, 'fecha_fin' => $f], $uid);
+comprobar('solo se registra el semestre que sigue', errores(fn() => $reg(2028, 2, '2028-08-01', '2028-12-31')) === 'anio');
+comprobar('un semestre no se repite', errores(fn() => $reg(2027, 1, '2027-03-01', '2027-07-31')) === 'anio');
+comprobar('las fechas son de su año y en orden', errores(fn() => $reg(2028, 1, '2027-03-01', '2028-07-31')) === 'fecha_inicio' && errores(fn() => $reg(2028, 1, '2028-07-31', '2028-03-01')) === 'fecha_fin');
+$s2 = semestreVigente('2027-08-01');
+comprobar('los semestres de un año no se cruzan', errores(fn() => $reg(2027, 2, '2027-07-15', '2027-12-31', (int) $s2['id'])) === 'fecha_inicio');
+$s28 = $reg(2028, 1, '2028-03-01', '2028-07-31');
+$reg(2026, 2, '2026-08-01', '2026-12-31');
+comprobar('se registran el siguiente y uno pasado', aniosRegistrados() === [2028, 2027, 2026]);
+comprobar('el ciclo cambia el día que empieza el semestre', semestreVigente('2027-07-31')['numero'] == 1 && semestreVigente('2027-08-01')['numero'] == 2);
+comprobar('al terminar el año rige el primero del siguiente', (int) semestreVigente('2028-01-05')['id'] === $s28 && semestreVigente('2027-12-31')['anio'] == 2027);
+$reg(2027, 2, '2027-08-09', '2027-12-31', (int) $s2['id']);
+comprobar('en las vacaciones de medio año sigue el ciclo anterior', semestreVigente('2027-08-05')['numero'] == 1 && nombreGradoEnFecha(2027, '2027-08-05') === '2027-ciclo I' && nombreGradoEnFecha(2027, '2027-08-09') === '2027-ciclo II');
+$n1 = count(consulta('SELECT 1 FROM matriculas WHERE semestre_id = ?', [$sem['id']])->fetchAll());
+comprobar('todos pasan de ciclo una sola vez', $n1 > 0 && pasarDeCiclo($s2) === $n1 && pasarDeCiclo($s2) === 0);
+$x = buscarAlumno($a1, (int) $s2['id']);
+comprobar('del ciclo I al II, con su historial', (int) $x['ciclo'] === 2 && (int) buscarAlumno($a1, (int) $sem['id'])['ciclo'] === 1);
+comprobar('se conserva el estado', buscarAlumno($ret, (int) $s2['id'])['estado'] === 'Retirado');
+$quinto = guardarAlumno(null, ['codigo' => 'E-01', 'apellidos' => 'Paz', 'nombres' => 'Eva'], 2025, $s2, $uid, $todos);
+$enero = semestreVigente('2028-03-01');
+pasarDeCiclo($enero);
+comprobar('del ciclo II al III, y quien terminó el VI ya no pasa', (int) buscarAlumno($a1, $s28)['ciclo'] === 3 && buscarAlumno($quinto, $s28) === null);
+$ag = $guardar(null, ['titulo' => 'De agosto', 'fecha_inicio' => '2027-08-10', 'fecha_fin' => '']);
+comprobar('en agosto se puede llamar lista', errores(fn() => abrirLista($ag, 2027, '2027-08-10', $uid, [2027], '2027-08-10')) === null);
+$pas = semestreDeFecha('2026-09-01');
+$otra = guardarAlumno(null, ['codigo' => 'B-01', 'apellidos' => 'Quispe', 'nombres' => 'José'], 2026, $pas, $uid, cohortes(2026));
+comprobar('un alumno conocido se suma a un semestre pasado con su mismo registro', $otra === $otro && (int) buscarAlumno($otro, (int) $pas['id'])['ciclo'] === 2);
+comprobar('pero no dos veces', errores(fn() => guardarAlumno(null, ['codigo' => 'B-01', 'apellidos' => 'Quispe', 'nombres' => 'José'], 2026, $pas, $uid, cohortes(2026))) === 'codigo');
+
+// Las juntas en las listas
+$cuenta = fn(array $c) => crearCuenta($c + ['usuario' => 'sub.1', 'nombres' => 'Rosa', 'apellidos' => 'Luna', 'codigo' => 'J-01', 'rol' => 'junta_semestre', 'cohorte' => '2027'], $uid, $sem);
+comprobar('la cuenta de una junta pide su código de alumno', errores(fn() => $cuenta(['codigo' => ''])) === 'codigo' && !consulta("SELECT 1 FROM usuarios WHERE usuario = 'sub.1'")->fetch());
+$cuenta([]);
+$rosa = alumnoPorCodigo('J-01', (int) $sem['id']);
+comprobar('al crearla, la persona entra a la nómina de su grado', $rosa['estado'] === 'Activo' && (int) $rosa['cohorte'] === 2027);
+$evj = $guardar(null, ['titulo' => 'Con junta']);
+$lj = abrirLista($evj, 2027, '2027-03-18', $uid, [2027], '2027-03-18');
+comprobar('y aparece en la lista', in_array('J-01', array_column(alumnosDeLista($lj), 'codigo'), true));
+$cuenta(['usuario' => 'pres.1', 'codigo' => 'B-01', 'nombres' => '', 'apellidos' => '', 'rol' => 'junta_carrera', 'cohorte' => '2026']);
+$pres = consulta("SELECT * FROM usuarios WHERE usuario = 'pres.1'")->fetch();
+comprobar('la junta de carrera se enlaza con un alumno existente', (int) $pres['alumno_id'] === $otro && $pres['nombre'] !== '');
+comprobar('un alumno no tiene dos cuentas', errores(fn() => $cuenta(['usuario' => 'sub.2'])) === 'codigo');
+comprobar('ni una cuenta apunta a otro grado', errores(fn() => $cuenta(['usuario' => 'sub.2', 'codigo' => 'B-01'])) === 'codigo');
+comprobar('quien integra una junta no se elimina de la nómina', errores(fn() => eliminarAlumno((int) $rosa['id'], 2027, $sem, $uid, [2027])) === '');
+$antes = count(consulta('SELECT 1 FROM alumnos')->fetchAll());
+$cuenta(['usuario' => 'tecnica', 'codigo' => '', 'apellidos' => '', 'rol' => 'junta_carrera', 'sin_lista' => '1']);
+comprobar('una cuenta técnica no va en las listas', count(consulta('SELECT 1 FROM alumnos')->fetchAll()) === $antes && consulta("SELECT sin_lista FROM usuarios WHERE usuario = 'tecnica'")->fetchColumn() == 1);
+vincularAlumno($uid, ['codigo' => 'P-01', 'nombres' => 'Luis', 'apellidos' => 'Rey', 'cohorte' => '2025'], $sem, $uid);
+comprobar('una cuenta anterior se enlaza después', alumnoPorCodigo('P-01', (int) $sem['id'])['estado'] === 'Activo');
 
 conectar(false)->exec('DROP DATABASE cronodev_pruebas');
 echo $fallas ? "$fallas de $total comprobaciones fallaron.\n" : "Las $total comprobaciones pasaron.\n";

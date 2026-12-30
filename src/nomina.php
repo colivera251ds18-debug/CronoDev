@@ -7,8 +7,8 @@ const MAX_FILAS_CSV = 500;
 function alumnosDeGrado(int $cohorte, int $semestreId): array
 {
     return consulta(
-        'SELECT a.*, m.estado, m.ciclo FROM alumnos a JOIN matriculas m ON m.alumno_id = a.id AND m.semestre_id = ?
-         WHERE a.cohorte = ? ORDER BY a.apellidos, a.nombres, a.codigo',
+        'SELECT a.*, m.estado, m.ciclo, u.id AS usuario_id, u.rol, u.cargo FROM alumnos a JOIN matriculas m ON m.alumno_id = a.id AND m.semestre_id = ?
+         LEFT JOIN usuarios u ON u.alumno_id = a.id WHERE a.cohorte = ? ORDER BY a.apellidos, a.nombres, a.codigo',
         [$semestreId, $cohorte]
     )->fetchAll();
 }
@@ -60,12 +60,28 @@ function exigirGrado(int $cohorte, array $grados): void
     }
 }
 
+/** El alumno que ya tiene ese código, con su estado en el semestre (null si no está en él). */
+function alumnoPorCodigo(string $codigo, int $semestreId): ?array
+{
+    return consulta(
+        'SELECT a.*, m.estado FROM alumnos a LEFT JOIN matriculas m ON m.alumno_id = a.id AND m.semestre_id = ? WHERE a.codigo = ?',
+        [$semestreId, $codigo]
+    )->fetch() ?: null;
+}
+
+/** Agrega al grado a un alumno nuevo, o a uno que ya estudió en otro semestre y todavía no está en este. */
 function insertarAlumno(array $v, int $cohorte, array $semestre, int $usuarioId): int
 {
+    if ($ya = alumnoPorCodigo($v['codigo'], (int) $semestre['id'])) {
+        $id = (int) $ya['id'];
+        consulta('UPDATE alumnos SET apellidos = ?, nombres = ? WHERE id = ?', [$v['apellidos'], $v['nombres'], $id]);
+        consulta('INSERT INTO matriculas (alumno_id, semestre_id, ciclo, estado) VALUES (?,?,?,?)', [$id, $semestre['id'], cicloDe($cohorte, $semestre), $v['estado']]);
+        registrar($usuarioId, 'matricular', 'alumnos', $id, array_intersect_key($ya, $v), $v + ['semestre_id' => (int) $semestre['id']]);
+        return $id;
+    }
     consulta('INSERT INTO alumnos (codigo, apellidos, nombres, cohorte) VALUES (?,?,?,?)', [$v['codigo'], $v['apellidos'], $v['nombres'], $cohorte]);
     $id = (int) db()->lastInsertId();
-    $ciclo = ((int) $semestre['anio'] - $cohorte) * 2 + (int) $semestre['numero'];
-    consulta('INSERT INTO matriculas (alumno_id, semestre_id, ciclo, estado) VALUES (?,?,?,?)', [$id, $semestre['id'], $ciclo, $v['estado']]);
+    consulta('INSERT INTO matriculas (alumno_id, semestre_id, ciclo, estado) VALUES (?,?,?,?)', [$id, $semestre['id'], cicloDe($cohorte, $semestre), $v['estado']]);
     registrar($usuarioId, 'crear', 'alumnos', $id, null, $v + ['cohorte' => $cohorte]);
     return $id;
 }
@@ -76,7 +92,8 @@ function guardarAlumno(?int $id, array $datos, int $cohorte, array $semestre, in
     exigirGrado($cohorte, $grados);
     $v = limpiarAlumno($datos);
     $error = erroresAlumno($v);
-    if (!isset($error['codigo']) && consulta('SELECT 1 FROM alumnos WHERE codigo = ? AND id <> ?', [$v['codigo'], $id ?? 0])->fetch()) {
+    $ya = isset($error['codigo']) ? null : alumnoPorCodigo($v['codigo'], (int) $semestre['id']);
+    if ($ya && (int) $ya['id'] !== $id && ($id !== null || $ya['estado'] !== null || (int) $ya['cohorte'] !== $cohorte)) {
         $error['codigo'] = 'Ese código ya está registrado.';
     }
     if ($error) {
@@ -108,6 +125,9 @@ function eliminarAlumno(int $id, int $cohorte, array $semestre, int $usuarioId, 
         }
         if (consulta('SELECT 1 FROM asistencias WHERE alumno_id = ? AND estado IS NOT NULL LIMIT 1', [$id])->fetch()) {
             throw new ErrorValidacion([], 'Este alumno ya tiene asistencias. Cambia su estado a Retirado.');
+        }
+        if (consulta('SELECT 1 FROM usuarios WHERE alumno_id = ?', [$id])->fetch()) {
+            throw new ErrorValidacion([], 'Este alumno integra una junta. Primero cambia el alumno de su cuenta en Cuentas.');
         }
         consulta('DELETE FROM asistencias WHERE alumno_id = ?', [$id]);
         consulta('DELETE FROM matriculas WHERE alumno_id = ?', [$id]);
@@ -169,9 +189,13 @@ function leerCsv(string $contenido): array
 }
 
 /** Separa las filas que se pueden importar de las que no, con el motivo. */
-function revisarImportacion(array $filas): array
+function revisarImportacion(array $filas, int $cohorte, array $semestre): array
 {
-    $registrados = array_flip(array_map('strval', array_column(consulta('SELECT codigo FROM alumnos')->fetchAll(), 'codigo')));
+    // Un código conocido solo se acepta si es del mismo grado y aún no está en el semestre.
+    $registrados = array_flip(array_map('strval', array_column(consulta(
+        'SELECT a.codigo FROM alumnos a LEFT JOIN matriculas m ON m.alumno_id = a.id AND m.semestre_id = ? WHERE a.cohorte <> ? OR m.id IS NOT NULL',
+        [$semestre['id'], $cohorte]
+    )->fetchAll(), 'codigo')));
     $validos = $rechazados = $vistos = [];
     foreach ($filas as $f) {
         $v = limpiarAlumno($f);
@@ -197,7 +221,7 @@ function importarAlumnos(array $filas, int $cohorte, array $semestre, int $usuar
 {
     exigirGrado($cohorte, $grados);
     return transaccion(function () use ($filas, $cohorte, $semestre, $usuarioId) {
-        $validos = revisarImportacion($filas)['validos'];
+        $validos = revisarImportacion($filas, $cohorte, $semestre)['validos'];
         foreach ($validos as $v) {
             insertarAlumno($v, $cohorte, $semestre, $usuarioId);
         }

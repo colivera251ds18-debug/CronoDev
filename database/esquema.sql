@@ -11,22 +11,6 @@ CREATE TABLE IF NOT EXISTS semestres (
   UNIQUE KEY uq_semestre (anio, numero)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS usuarios (
-  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  usuario VARCHAR(40) NOT NULL,
-  clave_hash VARCHAR(255) NOT NULL,
-  nombre VARCHAR(120) NOT NULL,
-  cargo VARCHAR(60) NOT NULL DEFAULT '',
-  rol ENUM('junta_carrera','junta_semestre') NOT NULL,
-  cohorte SMALLINT UNSIGNED NULL COMMENT 'Solo para junta_semestre',
-  activo TINYINT(1) NOT NULL DEFAULT 1,
-  debe_cambiar_clave TINYINT(1) NOT NULL DEFAULT 1,
-  intentos_fallidos TINYINT UNSIGNED NOT NULL DEFAULT 0,
-  bloqueado_hasta DATETIME NULL,
-  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_usuario (usuario)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE IF NOT EXISTS alumnos (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   codigo VARCHAR(20) NOT NULL,
@@ -35,6 +19,26 @@ CREATE TABLE IF NOT EXISTS alumnos (
   cohorte SMALLINT UNSIGNED NOT NULL,
   UNIQUE KEY uq_codigo (codigo),
   KEY idx_cohorte (cohorte)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS usuarios (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  usuario VARCHAR(40) NOT NULL,
+  clave_hash VARCHAR(255) NOT NULL,
+  nombre VARCHAR(120) NOT NULL,
+  cargo VARCHAR(60) NOT NULL DEFAULT '',
+  rol ENUM('junta_carrera','junta_semestre') NOT NULL,
+  cohorte SMALLINT UNSIGNED NULL COMMENT 'Solo para junta_semestre',
+  alumno_id INT UNSIGNED NULL COMMENT 'La persona de la junta como alumno, para que esté en las listas',
+  sin_lista TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1 = cuenta técnica, no es de un alumno',
+  activo TINYINT(1) NOT NULL DEFAULT 1,
+  debe_cambiar_clave TINYINT(1) NOT NULL DEFAULT 1,
+  intentos_fallidos TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  bloqueado_hasta DATETIME NULL,
+  creado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_usuario (usuario),
+  UNIQUE KEY uq_usuario_alumno (alumno_id),
+  FOREIGN KEY (alumno_id) REFERENCES alumnos(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS matriculas (
@@ -123,7 +127,7 @@ CREATE TABLE IF NOT EXISTS historial (
   FOREIGN KEY (usuario_id) REFERENCES usuarios(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Fechas aproximadas: ajústalas cuando el instituto publique el calendario académico.
+-- Fechas aproximadas: la junta de carrera las ajusta en Semestres, donde también registra los demás.
 INSERT IGNORE INTO semestres (anio, numero, fecha_inicio, fecha_fin) VALUES
   (2027, 1, '2027-03-01', '2027-07-31'),
   (2027, 2, '2027-08-01', '2027-12-31');

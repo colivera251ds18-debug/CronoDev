@@ -2,13 +2,13 @@
 require __DIR__ . '/../src/web.php';
 
 $u = exigirSesion();
-$grados = gradosPermitidos($u, (int) semestreVigente()['anio']);
 $id = (int) texto($_GET, 'id');
 $json = isset($_POST['json']); // lo envía js/lista.js; sin JavaScript, los mismos botones recargan la página
 $l = buscarLista($id);
 if (!$l) {
     mostrarError(404, 'Esa lista no existe o su evento se canceló.');
 }
+$grados = gradosPermitidos($u, (int) substr($l['fecha'], 0, 4));
 if (!in_array((int) $l['cohorte'], $grados, true)) {
     mostrarError(403, 'Tu cuenta no gestiona ese grado.');
 }

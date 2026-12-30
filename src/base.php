@@ -57,6 +57,9 @@ function consulta(string $sql, array $datos = []): PDOStatement
 
 function transaccion(callable $f): mixed
 {
+    if (db()->inTransaction()) {
+        return $f(); // ya hay una abierta: forma parte de ella
+    }
     db()->beginTransaction();
     try {
         $r = $f();

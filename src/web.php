@@ -176,6 +176,26 @@ function cabecera(string $titulo, string $actual = ''): void
     }
 }
 
+/** El año pedido en la página, si tiene semestres registrados; si no, el vigente. Solo la junta de carrera elige otro. */
+function anioElegido(array $u, int $vigente): int
+{
+    $pedido = (int) (texto($_POST, 'anio') ?: texto($_GET, 'anio'));
+    return $u['rol'] === 'junta_carrera' && in_array($pedido, aniosRegistrados(), true) ? $pedido : $vigente;
+}
+
+/** Botones para cambiar de año, si hay más de uno registrado. */
+function selectorAnio(array $u, int $anio, string $pagina): void
+{
+    if ($u['rol'] !== 'junta_carrera' || count(aniosRegistrados()) < 2) {
+        return;
+    }
+    echo '<div class="grupo" role="group" aria-label="Año">';
+    foreach (aniosRegistrados() as $a) {
+        echo '<a class="opcion" href="' . e("$pagina?anio=$a") . '"' . ($a === $anio ? ' aria-current="true"' : '') . '>' . $a . '</a>';
+    }
+    echo '</div>';
+}
+
 /** Los grados que la cuenta puede gestionar en el año. */
 function gradosPermitidos(array $u, int $anio): array
 {
