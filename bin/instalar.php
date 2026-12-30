@@ -32,6 +32,11 @@ try {
     if (!str_contains((string) consulta("SHOW COLUMNS FROM eventos LIKE 'etiqueta'")->fetch()['Type'], "'CONM'")) {
         db()->exec("ALTER TABLE eventos MODIFY etiqueta ENUM('PASACALLE','ANIV','ACAD','FER','CONM') NOT NULL");
     }
+    // Enlaza cada cuenta con su alumno en una base instalada antes de que las juntas estuvieran en las listas.
+    if (!consulta("SHOW COLUMNS FROM usuarios LIKE 'alumno_id'")->fetch()) {
+        db()->exec('ALTER TABLE usuarios ADD alumno_id INT UNSIGNED NULL AFTER cohorte, ADD sin_lista TINYINT(1) NOT NULL DEFAULT 0 AFTER alumno_id,
+            ADD UNIQUE KEY uq_usuario_alumno (alumno_id), ADD FOREIGN KEY (alumno_id) REFERENCES alumnos(id)');
+    }
     echo "Base de datos «{$nombre}» lista.\n";
 
     if (consulta('SELECT 1 FROM usuarios LIMIT 1')->fetch()) {

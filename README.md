@@ -8,6 +8,8 @@ Portal de la carrera de Desarrollo de Sistemas de Información del ISTTA. Inform
 - Gestión de eventos para la junta de carrera: borrador, publicar, reprogramar y cancelar.
 - Cuentas para la junta de carrera y las juntas de semestre.
 - Nómina por grado: agregar, editar, importar desde CSV con revisión previa y exportar.
+- Semestres: la junta de carrera registra el siguiente o uno pasado y ajusta sus fechas. El día que empieza un semestre, cada grado pasa solo al ciclo siguiente con su nómina; quien terminó el ciclo VI ya no pasa.
+- Cada integrante de una junta está en la nómina y en la lista de su grado: su cuenta se enlaza con su código de alumno. Una cuenta técnica queda fuera de las listas.
 - Pase de lista desde el celular: una lista por evento, día y grado. Solo hay Asistió o Falta, y al cerrar la lista los pendientes pasan a Falta. Sin conexión, las marcas esperan en el celular y se envían al recuperarla.
 
 ## CSV de la nómina

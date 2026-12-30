@@ -83,6 +83,59 @@ function crearUsuario(array $datos, ?int $porId, int $anio): string
     return $clave;
 }
 
+/**
+ * Enlaza la cuenta con su alumno para que esa persona esté en las listas de su grado. Si el código no existe, lo agrega a la nómina.
+ * Con 'sin_lista', la cuenta queda como técnica: no es de un alumno y no va en ninguna lista.
+ */
+function vincularAlumno(int $usuarioId, array $datos, array $semestre, int $porId): void
+{
+    transaccion(function () use ($usuarioId, $datos, $semestre, $porId) {
+        $u = buscarUsuario($usuarioId);
+        if (!$u) {
+            throw new ErrorValidacion([], 'La cuenta no existe.');
+        }
+        $antes = ['alumno_id' => $u['alumno_id'], 'sin_lista' => $u['sin_lista']];
+        if (texto($datos, 'sin_lista') === '1') {
+            consulta('UPDATE usuarios SET alumno_id = NULL, sin_lista = 1 WHERE id = ?', [$usuarioId]);
+            registrar($porId, 'vincular', 'usuarios', $usuarioId, $antes, ['alumno_id' => null, 'sin_lista' => 1]);
+            return;
+        }
+        $cohorte = $u['rol'] === 'junta_semestre' ? (int) $u['cohorte'] : (int) texto($datos, 'cohorte');
+        if (!in_array($cohorte, cohortes((int) $semestre['anio']), true)) {
+            throw new ErrorValidacion(['cohorte' => 'Elige el grado en el que estudia.']);
+        }
+        $v = array_merge(limpiarAlumno($datos), ['estado' => 'Activo']);
+        $ya = alumnoPorCodigo($v['codigo'], (int) $semestre['id']);
+        if ($ya && (int) $ya['cohorte'] !== $cohorte) {
+            throw new ErrorValidacion(['codigo' => 'Ese código es de un alumno de otro grado.']);
+        }
+        if ($ya && consulta('SELECT 1 FROM usuarios WHERE alumno_id = ? AND id <> ?', [$ya['id'], $usuarioId])->fetch()) {
+            throw new ErrorValidacion(['codigo' => 'Ese alumno ya tiene otra cuenta.']);
+        }
+        if ($ya) {
+            $v = array_merge($v, ['apellidos' => $ya['apellidos'], 'nombres' => $ya['nombres']]);
+        } elseif ($error = erroresAlumno($v)) {
+            throw new ErrorValidacion($error, 'Ese código no está en la nómina. Completa los datos para agregarlo.');
+        }
+        $alumno = $ya && $ya['estado'] !== null ? (int) $ya['id'] : insertarAlumno($v, $cohorte, $semestre, $porId);
+        consulta('UPDATE usuarios SET alumno_id = ?, sin_lista = 0 WHERE id = ?', [$alumno, $usuarioId]);
+        registrar($porId, 'vincular', 'usuarios', $usuarioId, $antes, ['alumno_id' => $alumno, 'sin_lista' => 0]);
+    });
+}
+
+/** Crea la cuenta de una persona de la junta y la incluye en la nómina de su grado. Devuelve la clave temporal. */
+function crearCuenta(array $datos, int $porId, array $semestre): string
+{
+    return transaccion(function () use ($datos, $porId, $semestre) {
+        $ya = texto($datos, 'sin_lista') === '1' ? null : alumnoPorCodigo(limpiarAlumno($datos)['codigo'], (int) $semestre['id']);
+        $datos['nombre'] = $ya ? "{$ya['nombres']} {$ya['apellidos']}" : trim(texto($datos, 'nombres') . ' ' . texto($datos, 'apellidos'));
+        $clave = crearUsuario($datos, $porId, (int) $semestre['anio']);
+        $id = (int) consulta('SELECT id FROM usuarios WHERE usuario = ?', [mb_strtolower(texto($datos, 'usuario'))])->fetchColumn();
+        vincularAlumno($id, $datos, $semestre, $porId);
+        return $clave;
+    });
+}
+
 function cambiarActivo(int $id, bool $activo, int $porId): void
 {
     if ($id === $porId) {

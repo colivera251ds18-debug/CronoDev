@@ -36,6 +36,9 @@ function sincronizarLista(array $lista): void
 {
     $semestre = semestreDeFecha($lista['fecha']);
     $id = $semestre ? (int) $semestre['id'] : 0;
+    if ($semestre) {
+        pasarDeCiclo($semestre);
+    }
     consulta(
         "INSERT IGNORE INTO asistencias (lista_id, alumno_id)
          SELECT ?, a.id FROM alumnos a JOIN matriculas m ON m.alumno_id = a.id AND m.semestre_id = ? AND m.estado = 'Activo' WHERE a.cohorte = ?",
