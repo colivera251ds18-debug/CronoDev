@@ -60,13 +60,15 @@ cabecera('Cuentas', 'cuentas.php');
 <div class="columnas">
   <ul class="lista">
     <?php foreach (consulta(
-        'SELECT u.*, a.codigo, a.cohorte AS grado FROM usuarios u LEFT JOIN alumnos a ON a.id = u.alumno_id ORDER BY u.activo DESC, u.rol, u.cohorte DESC, u.nombre'
+        'SELECT u.*, a.codigo, a.cohorte AS grado, m.estado FROM usuarios u LEFT JOIN alumnos a ON a.id = u.alumno_id
+         LEFT JOIN matriculas m ON m.alumno_id = a.id AND m.semestre_id = ? ORDER BY u.activo DESC, u.rol, u.cohorte DESC, u.nombre',
+        [$sem['id']]
     ) as $c): ?>
     <li class="cuenta">
       <div><strong class="nombre"><?= e($c['nombre']) ?></strong>
         <span class="suave"><?= e($c['usuario'] . ($c['cargo'] !== '' ? ', ' . $c['cargo'] : '')) ?></span>
         <span class="suave"><?= e(ROLES[$c['rol']] . ($c['cohorte'] ? ', ' . nombreGrado((int) $c['cohorte'], $anio, (int) $sem['numero']) : '') . ($c['activo'] ? '' : '. Desactivada')) ?></span>
-        <span class="suave"><?php if ($c['codigo'] !== null): ?><?= e("En la lista de {$c['grado']}, código {$c['codigo']}") ?><?php elseif ($c['sin_lista']): ?>Cuenta técnica, no va en las listas<?php else: ?><strong class="error">Falta indicar su alumno para que esté en la lista</strong><?php endif ?></span></div>
+        <span class="suave"><?php if ($c['codigo'] !== null): ?><?= e($c['estado'] === 'Activo' ? "En la lista de {$c['grado']}, código {$c['codigo']}" : "Código {$c['codigo']}, fuera de la lista: " . ($c['estado'] ?? 'no está en este semestre')) ?><?php elseif ($c['sin_lista']): ?>Cuenta técnica, no va en las listas<?php else: ?><strong class="error">Falta indicar su alumno para que esté en la lista</strong><?php endif ?></span></div>
       <?php if ((int) $c['id'] !== (int) $u['id']): ?>
       <form method="post" class="grupo"><?= csrf() ?><input type="hidden" name="id" value="<?= $c['id'] ?>">
         <button name="accion" value="restablecer">Nueva contraseña</button>

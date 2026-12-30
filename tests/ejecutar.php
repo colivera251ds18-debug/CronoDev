@@ -241,6 +241,7 @@ comprobar('la junta de carrera se enlaza con un alumno existente', (int) $pres['
 comprobar('un alumno no tiene dos cuentas', errores(fn() => $cuenta(['usuario' => 'sub.2'])) === 'codigo');
 comprobar('ni una cuenta apunta a otro grado', errores(fn() => $cuenta(['usuario' => 'sub.2', 'codigo' => 'B-01'])) === 'codigo');
 comprobar('quien integra una junta no se elimina de la nómina', errores(fn() => eliminarAlumno((int) $rosa['id'], 2027, $sem, $uid, [2027])) === '');
+comprobar('un alumno retirado no se enlaza a una junta', errores(fn() => $cuenta(['usuario' => 'sub.2', 'codigo' => 'A-04'])) === 'codigo');
 $antes = count(consulta('SELECT 1 FROM alumnos')->fetchAll());
 $cuenta(['usuario' => 'tecnica', 'codigo' => '', 'apellidos' => '', 'rol' => 'junta_carrera', 'sin_lista' => '1']);
 comprobar('una cuenta técnica no va en las listas', count(consulta('SELECT 1 FROM alumnos')->fetchAll()) === $antes && consulta("SELECT sin_lista FROM usuarios WHERE usuario = 'tecnica'")->fetchColumn() == 1);

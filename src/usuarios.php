@@ -112,6 +112,9 @@ function vincularAlumno(int $usuarioId, array $datos, array $semestre, int $porI
         if ($ya && consulta('SELECT 1 FROM usuarios WHERE alumno_id = ? AND id <> ?', [$ya['id'], $usuarioId])->fetch()) {
             throw new ErrorValidacion(['codigo' => 'Ese alumno ya tiene otra cuenta.']);
         }
+        if ($ya && $ya['estado'] !== null && $ya['estado'] !== 'Activo') {
+            throw new ErrorValidacion(['codigo' => "Ese alumno está en {$ya['estado']} y no sale en las listas. Primero cámbialo a Activo en Nómina."]);
+        }
         if ($ya) {
             $v = array_merge($v, ['apellidos' => $ya['apellidos'], 'nombres' => $ya['nombres']]);
         } elseif ($error = erroresAlumno($v)) {
